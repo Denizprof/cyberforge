@@ -1,0 +1,378 @@
+id: logs
+title: Log Analysis and Security Monitoring
+order: 11
+level: intermediate
+category: Blue Team
+summary: Read the logs that matter - authentication, web and system - find attacks in them and turn findings into detection rules.
+objectives:
+  - Know the main log sources and what they record
+  - Investigate SSH brute force in auth logs
+  - Find injection and scanning in web access logs
+  - Hunt for persistence in system logs
+  - Write simple detection logic
+quests:
+  - id: log-sources
+    title: Log Sources and Formats
+    summary: Which logs exist, what they contain and why central collection matters.
+    difficulty: beginner
+    type: lesson
+    minutes: 12
+    xp: 50
+    tags: [logs, monitoring]
+    objectives:
+      - Name key log sources on Linux, Windows, network and cloud
+      - Read syslog and combined log format
+      - Explain centralised logging
+    lesson: |
+      ## Sources
+      | Source | Examples |
+      |---|---|
+      | Linux | /var/log/auth.log (or secure), syslog/journal, audit.log |
+      | Windows | Security, System, PowerShell, Sysmon event logs |
+      | Web | access.log, error.log |
+      | Network | firewall, proxy, DNS, NetFlow |
+      | Cloud/SaaS | AWS CloudTrail, Azure activity, Microsoft 365 audit |
+      | Endpoint | EDR telemetry |
+
+      ## Formats
+      Syslog: `Mar 14 07:00:11 bastion01 sshd[2210]: Failed password for root from 203.0.113.45 ...`
+      Combined web log: `IP - user [time] "METHOD path HTTP/1.1" status bytes "referer" "user-agent"`
+
+      ## Centralise
+      Ship logs to a SIEM or log server: attackers clear local logs, correlation needs everything in one place, and retention policies apply. Synchronise clocks with NTP.
+    example: |
+      An attacker clears the Windows Security log (event 1102), but every event was already forwarded to the SIEM within seconds, so the investigation loses nothing.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: On Debian/Ubuntu, which file records SSH authentication?
+        options: [/var/log/auth.log, /var/log/dmesg, /etc/ssh/log, /var/log/apt.log]
+        answer: 0
+        hints: ["auth"]
+        explanation: /var/log/auth.log (RHEL uses /var/log/secure).
+      - id: q2
+        type: mcq
+        prompt: Which AWS service logs API calls?
+        options: [CloudWatch Metrics, CloudTrail, S3, Route 53]
+        answer: 1
+        hints: ["A trail of API activity."]
+        explanation: CloudTrail.
+      - id: q3
+        type: fill
+        prompt: "Clocks should be synchronised using the ____ protocol so logs correlate"
+        answer: [NTP, network time protocol]
+        hints: ["Port 123."]
+        explanation: NTP.
+      - id: q4
+        type: truefalse
+        prompt: Forwarding logs to a central system protects them from an attacker clearing local logs.
+        answer: true
+        hints: ["Copies elsewhere."]
+        explanation: True.
+      - id: q5
+        type: mcq
+        prompt: In the combined web log format, which field comes right after the quoted request line?
+        options: ["User agent", "Status code", "Referer", "Client IP"]
+        answer: 1
+        hints: ["...HTTP/1.1\" 200 5120"]
+        explanation: The status code.
+    related: [linux-auth-logs, siem-queries]
+    references:
+      - { title: "NIST SP 800-92 Guide to Log Management", url: "https://csrc.nist.gov/pubs/sp/800/92/final" }
+
+  - id: linux-auth-logs
+    title: Investigating SSH Brute Force
+    summary: Analyse auth.log to find the attacker, the compromised account and what they did next.
+    difficulty: intermediate
+    type: investigation
+    minutes: 25
+    xp: 100
+    tags: [logs, ssh, investigation]
+    lab: log-lab
+    prerequisites: [log-sources]
+    objectives:
+      - Count failed and successful logins
+      - Identify a successful brute force
+      - Follow post-compromise activity
+    lesson: |
+      ## Patterns in auth.log
+      - `Failed password for USER from IP` - wrong password
+      - `Failed password for invalid user X` - account does not exist
+      - `Accepted password|publickey for USER from IP` - success
+      - `sudo: USER : ... COMMAND=...` - privileged command
+
+      ## Method
+      1. Count failures by source IP.
+      2. Look for a success from the same IP afterwards.
+      3. Follow that user's session: sudo, file access, cron.
+
+      Many failures followed by a success from the same IP means the attacker guessed correctly. Response: disable the account, kill sessions, rotate credentials, block the IP, check for persistence, and enforce key-based auth and MFA.
+    example: |
+      ```
+      analyst@logs01:~$ grep -c "Failed password" /var/log/auth.log
+      10
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Count the Failed password lines in /var/log/auth.log"
+        solution: grep -c "Failed password" /var/log/auth.log
+        check: { command: "grep.*-c.*Failed.*auth\\.log|grep.*Failed.*auth\\.log.*\\|\\s*wc\\s+-l", output: "10" }
+        hints: ["grep -c \"Failed password\" /var/log/auth.log"]
+        explanation: 10 failures.
+      - id: q2
+        type: log
+        prompt: "Which IP is responsible for the brute force?"
+        answer: [203.0.113.45]
+        verify: grep Failed /var/log/auth.log
+        hints: ["Most failures."]
+        explanation: 203.0.113.45.
+      - id: q3
+        type: log
+        prompt: "Which account did the attacker successfully log into?"
+        answer: [bob]
+        verify: grep "Accepted password for bob" /var/log/auth.log
+        hints: ["Accepted ... from 203.0.113.45"]
+        explanation: bob.
+      - id: q4
+        type: log
+        prompt: "Which file did the attacker read with sudo?"
+        answer: [/etc/shadow]
+        verify: grep COMMAND /var/log/auth.log
+        hints: ["grep sudo"]
+        explanation: /etc/shadow - password hashes.
+      - id: q5
+        type: mcq
+        prompt: "Alice also had a failure then success from 198.51.100.7. Most reasonable assessment?"
+        options: ["Definitely compromised", "Likely a typo, but verify with alice because it is an unusual IP", "Ignore entirely", "Delete alice"]
+        answer: 1
+        hints: ["One failure is normal; the source IP is new."]
+        explanation: One typo is common, but verify the unfamiliar source.
+      - id: q6
+        type: multi
+        prompt: Which response actions fit? Select all that apply.
+        options: ["Disable bob and kill his sessions", "Rotate credentials, since /etc/shadow was read", "Block 203.0.113.45", "Wait to see if it happens again"]
+        answer: [0, 1, 2]
+        hints: ["Act now."]
+        explanation: Contain, rotate, block.
+    related: [cli-text-processing, syslog-cron-hunt]
+    references:
+      - { title: "MITRE ATT&CK T1110 Brute Force", url: "https://attack.mitre.org/techniques/T1110/" }
+
+  - id: web-access-logs
+    title: Attacks in Web Access Logs
+    summary: Find SQL injection, XSS probes and vulnerability scanners in an nginx access log.
+    difficulty: intermediate
+    type: investigation
+    minutes: 25
+    xp: 100
+    tags: [logs, web, investigation]
+    lab: log-lab
+    prerequisites: [log-sources]
+    objectives:
+      - Recognise scanner user agents
+      - Decode and classify malicious requests
+      - Judge success from status codes and sizes
+    lesson: |
+      ## What to look for
+      - Tool user agents: sqlmap, Nikto, Nmap, gobuster.
+      - Encoded payloads: `%27` (quote), `UNION SELECT`, `%3Cscript%3E`.
+      - Probes for sensitive files: `/.env`, `/.git/`, `wp-login.php`, `phpmyadmin`.
+      - Status codes: 200 on a probe may mean exposure; 500 after injection suggests the input reached the database; large size differences hint at data returned.
+
+      ## Caveats
+      User agents are trivially forged; absence of a tool name proves nothing. Logs often omit POST bodies.
+    example: |
+      ```
+      analyst@logs01:~$ grep -i nikto /var/log/nginx/access.log | cut -d'"' -f2
+      ```
+      (The lab's cut supports any single-character delimiter.)
+    questions:
+      - id: q1
+        type: command
+        prompt: "Show all requests made with the Nikto user agent"
+        solution: grep Nikto /var/log/nginx/access.log
+        check: { command: "grep.*-?i?.*nikto.*access\\.log", output: Nikto }
+        hints: ["grep -i nikto /var/log/nginx/access.log"]
+        explanation: Four Nikto probes from 198.51.100.23.
+      - id: q2
+        type: log
+        prompt: "Which sensitive path probed by Nikto returned 200 (exposed)?"
+        answer: [/.git/HEAD, .git/HEAD, /.git/head]
+        verify: grep Nikto /var/log/nginx/access.log
+        hints: ["Find the 200 among 404s."]
+        explanation: /.git/HEAD - the repository metadata is exposed.
+      - id: q3
+        type: log
+        prompt: "Which IP sent an XSS probe (encoded script tag) using a normal browser user agent?"
+        answer: [10.10.0.33]
+        verify: grep script /var/log/nginx/access.log
+        hints: ["grep script"]
+        explanation: 10.10.0.33 - internal, manual testing or a compromised host.
+      - id: q4
+        type: mcq
+        prompt: "The sqlmap UNION request returned 200 with 980 bytes, larger than normal error responses. What does this suggest?"
+        options: ["The attack certainly failed", "The injection may have returned data and needs investigation", "The server is down", "Nothing"]
+        answer: 1
+        hints: ["Compare sizes."]
+        explanation: A successful-looking response to UNION SELECT warrants urgent review.
+      - id: q5
+        type: truefalse
+        prompt: An attacker can easily change the User-Agent header.
+        answer: true
+        hints: ["It is just a header."]
+        explanation: True.
+    related: [sql-injection, detection-rules]
+    references:
+      - { title: "OWASP - Logging Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html" }
+
+  - id: syslog-cron-hunt
+    title: Hunting Persistence in Syslog
+    summary: Correlate the brute-forced account with a malicious cron job found in syslog.
+    difficulty: intermediate
+    type: investigation
+    minutes: 15
+    xp: 90
+    tags: [logs, persistence, cron]
+    lab: log-lab
+    prerequisites: [linux-auth-logs]
+    objectives:
+      - Read cron entries in syslog
+      - Correlate events across logs by user and IP
+    lesson: |
+      ## Cron as persistence
+      Cron runs commands on a schedule - attackers use it to re-download payloads (MITRE T1053.003). Syslog records each run: `CRON[pid]: (user) CMD (command)`.
+
+      ## Red flags
+      - `curl ... | bash` or `wget ... | sh`
+      - jobs for users who never had them
+      - commands contacting IPs seen elsewhere in the incident
+
+      ## Correlation
+      Matching user names, IPs and times across auth.log and syslog links the intrusion to its persistence.
+    example: |
+      ```
+      analyst@logs01:~$ grep CRON /var/log/syslog
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "List cron activity in /var/log/syslog"
+        solution: grep CRON /var/log/syslog
+        check: { command: "grep.*cron.*syslog", output: CMD }
+        hints: ["grep CRON /var/log/syslog"]
+        explanation: Four cron entries.
+      - id: q2
+        type: log
+        prompt: "Which user's cron job downloads and runs a script?"
+        answer: [bob]
+        verify: grep curl /var/log/syslog
+        hints: ["curl ... | bash"]
+        explanation: bob.
+      - id: q3
+        type: log
+        prompt: "The script is downloaded from which IP?"
+        answer: [203.0.113.45]
+        verify: grep curl /var/log/syslog
+        hints: ["Inside the curl URL."]
+        explanation: The same IP that brute-forced bob.
+      - id: q4
+        type: short
+        prompt: "What is the MITRE technique ID for Scheduled Task/Job: Cron?"
+        answer: [T1053.003]
+        hints: ["In the lesson."]
+        explanation: T1053.003.
+      - id: q5
+        type: mcq
+        prompt: How many minutes after bob's malicious login did this cron job first run?
+        options: ["About 3", "About 30", "About 60", "Same second"]
+        answer: 0
+        hints: ["Login 07:00:31, cron 07:03:15."]
+        explanation: About 3 minutes.
+    related: [linux-auth-logs, triage-compromised-host]
+    references:
+      - { title: "MITRE ATT&CK T1053.003", url: "https://attack.mitre.org/techniques/T1053/003/" }
+
+  - id: detection-rules
+    title: Writing Detection Logic
+    summary: Turn investigation findings into detection rules with thresholds, and understand false positives.
+    difficulty: advanced
+    type: lesson
+    minutes: 20
+    xp: 110
+    tags: [logs, detection, sigma]
+    prerequisites: [linux-auth-logs, web-access-logs]
+    artifacts:
+      - name: ssh-bruteforce.yml
+        kind: config
+        content: |
+          title: SSH brute force followed by success
+          logsource: { product: linux, service: sshd }
+          detection:
+            failed:
+              message|contains: 'Failed password'
+            success:
+              message|contains: 'Accepted password'
+            condition: failed | count() by src_ip > 5 within 5m followed by success from same src_ip
+          level: high
+          falsepositives:
+            - users mistyping passwords repeatedly
+            - vulnerability scanners during authorised tests
+    objectives:
+      - Describe the parts of a detection rule
+      - Choose thresholds and time windows
+      - Balance false positives and false negatives
+    lesson: |
+      ## Anatomy of a rule
+      - **Log source** - which data.
+      - **Selection** - which events match.
+      - **Condition** - logic: counts, thresholds, time windows, sequences.
+      - **Severity** and **false positives** - for triage.
+
+      **Sigma** is a vendor-neutral rule format that converts to SIEM queries (Splunk, Elastic, Sentinel).
+
+      ## Tuning
+      | | Alert fires | No alert |
+      |---|---|---|
+      | Attack | true positive | **false negative** (missed) |
+      | Benign | **false positive** (noise) | true negative |
+
+      Lower thresholds catch more but create noise; analysts drown in false positives. Sequences (failures *then* success) are much higher fidelity than counts alone.
+    example: |
+      The evidence rule fires only when more than 5 failures from one IP within 5 minutes are followed by a success - matching the bastion01 incident while ignoring a single mistyped password.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: A rule fires for an admin who mistyped a password three times. This is a...
+        options: [True positive, False positive, False negative, True negative]
+        answer: 1
+        hints: ["Alert on benign activity."]
+        explanation: False positive.
+      - id: q2
+        type: mcq
+        prompt: An attack occurs but no alert fires. This is a...
+        options: [True positive, False positive, False negative, True negative]
+        answer: 2
+        hints: ["Missed."]
+        explanation: False negative.
+      - id: q3
+        type: file
+        prompt: "In ssh-bruteforce.yml, what is the time window?"
+        answer: [5m, 5 minutes, "5"]
+        hints: ["within ..."]
+        explanation: 5 minutes.
+      - id: q4
+        type: fill
+        prompt: "The vendor-neutral detection rule format is called ____"
+        answer: [Sigma]
+        hints: ["Greek letter."]
+        explanation: Sigma.
+      - id: q5
+        type: truefalse
+        prompt: Correlating a sequence (failures followed by success) usually produces higher-fidelity alerts than a simple failure count.
+        answer: true
+        hints: ["More context."]
+        explanation: True.
+    related: [siem-queries, alert-triage]
+    references:
+      - { title: "SigmaHQ", url: "https://github.com/SigmaHQ/sigma" }

@@ -1,0 +1,489 @@
+id: ctf
+title: Capture the Flag Challenges
+order: 15
+level: intermediate
+category: CTF
+summary: Fifteen original, fully local capture-the-flag challenges on the simulated CTF box - encoding, crypto, Linux, forensics, logs, packets, web and secure coding.
+objectives:
+  - Apply skills from other paths to open-ended problems
+  - Practise methodical enumeration of files and services
+  - Explain each solution and the lesson behind it
+quests:
+  - id: ctf-base64
+    title: "Encoded, Not Encrypted"
+    summary: A flag hides behind the most common encoding on the internet.
+    difficulty: beginner
+    type: ctf
+    minutes: 5
+    xp: 60
+    tags: [encoding, ctf]
+    lab: ctf-lab
+    objectives: [Recognise and decode base64]
+    lesson: |
+      **Challenge:** `~/challenges/01-encoded.txt` contains a flag that has been encoded. Recover it.
+
+      Base64 strings use letters, digits, `+`, `/` and end with `=` padding. The lab shell has a `base64` command with `-d` to decode.
+    example: |
+      `echo aGk= | base64 -d` prints `hi`.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag from 01-encoded.txt.
+        answer: "CF{base64_is_not_encryption}"
+        verify: base64 -d /home/ctf/challenges/01-encoded.txt
+        hints: ["The trailing == is a strong clue.", "base64 -d ~/challenges/01-encoded.txt"]
+        explanation: "`base64 -d` reverses the encoding. Encoding provides no secrecy."
+      - id: why
+        type: mcq
+        prompt: Why is base64 unsuitable for protecting secrets?
+        options: ["It is too slow", "Anyone can decode it without a key", "It only works on text", "It is patented"]
+        answer: 1
+        hints: ["Is there a key?"]
+        explanation: There is no key; it is just a representation.
+    related: [cli-encoding-tools]
+
+  - id: ctf-rot13
+    title: "Salad Days"
+    summary: An ancient cipher guards this flag.
+    difficulty: beginner
+    type: ctf
+    minutes: 8
+    xp: 70
+    tags: [crypto, ctf]
+    lab: ctf-lab
+    objectives: [Recognise and reverse ROT13]
+    lesson: |
+      **Challenge:** `~/challenges/02-rot.txt` starts with `PS{` where you expect `CF{`. Each letter seems shifted.
+
+      P -> C is a shift of 13. `tr` can translate character ranges, e.g. `tr a-z n-za-m`. Remember capital letters too.
+    example: |
+      `echo Uryyb | tr A-Za-z N-ZA-Mn-za-m` prints `Hello`.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the decoded flag.
+        answer: "CF{caesar_salad_shift}"
+        verify: cat /home/ctf/challenges/02-rot.txt | tr A-Za-z N-ZA-Mn-za-m
+        hints: ["P is 13 letters after C.", "cat ~/challenges/02-rot.txt | tr A-Za-z N-ZA-Mn-za-m"]
+        explanation: ROT13 applied twice is the identity, so the same tr command encodes and decodes.
+      - id: shift
+        type: short
+        prompt: "What is the shift amount of ROT13?"
+        answer: ["13"]
+        hints: ["It is in the name."]
+        explanation: 13 - half the alphabet.
+    related: [encoding-vs-encryption]
+
+  - id: ctf-layers
+    title: "Onion"
+    summary: Encoding inside encoding.
+    difficulty: beginner
+    type: ctf
+    minutes: 8
+    xp: 80
+    tags: [encoding, ctf]
+    lab: ctf-lab
+    prerequisites: [ctf-base64]
+    objectives: [Chain decoders in a pipeline]
+    lesson: |
+      **Challenge:** `~/challenges/03-layers.txt` was encoded more than once. Peel the layers.
+
+      Pipes let you decode repeatedly: `cmd | base64 -d | base64 -d`.
+    example: |
+      If a decode still looks like base64, decode it again.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{layers_of_encoding}"
+        verify: base64 -d /home/ctf/challenges/03-layers.txt | base64 -d
+        hints: ["One decode gives another base64 string.", "base64 -d FILE | base64 -d"]
+        explanation: Two rounds of base64. Attackers layer encodings to slip past naive filters.
+      - id: count
+        type: short
+        prompt: "How many base64 layers were there?"
+        answer: ["2", two]
+        hints: ["Count your decodes."]
+        explanation: Two.
+    related: [templating-output]
+
+  - id: ctf-hidden-maze
+    title: "Hidden in Plain Sight"
+    summary: A flag lives somewhere in a directory maze.
+    difficulty: beginner
+    type: ctf
+    minutes: 8
+    xp: 70
+    tags: [linux, ctf]
+    lab: ctf-lab
+    objectives: [Find hidden files with find or ls -a]
+    lesson: |
+      **Challenge:** somewhere under `~/challenges/maze` is the flag. Decoys are everywhere.
+
+      Hidden files start with a dot. `find` lists them; so does `ls -la`.
+    example: |
+      `find ~/challenges/maze -type f`
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{dot_files_hide_in_plain_sight}"
+        verify: cat /home/ctf/challenges/maze/a/b/c/.flag
+        hints: ["find ~/challenges/maze -type f", "Look for a file name starting with a dot."]
+        explanation: The flag was in a dotfile, invisible to plain ls.
+      - id: path
+        type: short
+        prompt: "What is the file name of the flag file?"
+        answer: [.flag]
+        match: exact
+        hints: ["Starts with a dot."]
+        explanation: .flag
+    related: [linux-first-steps]
+
+  - id: ctf-group-vault
+    title: "Group Therapy"
+    summary: Permissions decide who can read the vault.
+    difficulty: beginner
+    type: ctf
+    minutes: 10
+    xp: 90
+    tags: [linux-permissions, ctf]
+    lab: ctf-lab
+    prerequisites: [ctf-hidden-maze]
+    objectives: [Read permissions and group membership]
+    lesson: |
+      **Challenge:** `/opt/vault` holds two files. One is readable by you - work out which and why.
+
+      Use `ls -l /opt/vault` and `id`. The middle permission triplet applies to the file's group.
+    example: |
+      `-rw-r----- root auditors` - members of auditors can read.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag you can read.
+        answer: "CF{groups_grant_access}"
+        verify: cat /opt/vault/flag.txt
+        hints: ["id shows your groups.", "cat /opt/vault/flag.txt"]
+        explanation: Your account is in the auditors group, which has read access (640).
+      - id: group
+        type: short
+        prompt: "Which of your groups grants access?"
+        answer: [auditors]
+        verify: id
+        hints: ["Run the id command."]
+        explanation: auditors.
+    related: [linux-permissions]
+
+  - id: ctf-exif
+    title: "Picture Perfect"
+    summary: A photo knows more than it shows.
+    difficulty: beginner
+    type: ctf
+    minutes: 6
+    xp: 70
+    tags: [forensics, ctf]
+    lab: ctf-lab
+    objectives: [Read image metadata]
+    lesson: |
+      **Challenge:** examine `~/challenges/sunset.jpg`. Images carry EXIF metadata such as camera model, GPS and comments.
+    example: |
+      `exiftool FILE` prints all metadata fields.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{exif_tells_tales}"
+        verify: exiftool /home/ctf/challenges/sunset.jpg
+        hints: ["exiftool ~/challenges/sunset.jpg"]
+        explanation: The flag sat in the User Comment field. Strip metadata before publishing photos.
+      - id: camera
+        type: short
+        prompt: "Which camera model is recorded?"
+        answer: [Forge Cam 3]
+        verify: exiftool /home/ctf/challenges/sunset.jpg
+        hints: ["Camera Model Name"]
+        explanation: Forge Cam 3.
+    related: [file-signatures-metadata]
+
+  - id: ctf-strings
+    title: "Needle in Firmware"
+    summary: Extract readable text from a binary blob.
+    difficulty: intermediate
+    type: ctf
+    minutes: 8
+    xp: 90
+    tags: [forensics, reversing, ctf]
+    lab: ctf-lab
+    objectives: [Use strings on binary data]
+    lesson: |
+      **Challenge:** `~/challenges/firmware.bin` is binary. Somewhere inside is readable text.
+
+      `strings` prints runs of 4+ printable characters - the first step of most binary triage.
+    example: |
+      `strings FILE | grep -i boot`
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{strings_finds_needles}"
+        verify: strings /home/ctf/challenges/firmware.bin
+        hints: ["strings ~/challenges/firmware.bin"]
+        explanation: strings reveals embedded text such as versions, URLs, keys and here a flag.
+      - id: kernel
+        type: short
+        prompt: "Which kernel version string appears in the firmware?"
+        answer: [kernel-5.4, "5.4"]
+        verify: strings /home/ctf/challenges/firmware.bin
+        hints: ["Look at the other strings."]
+        explanation: kernel-5.4.
+    related: [file-signatures-metadata]
+
+  - id: ctf-hash-crack
+    title: "Leaked Hash"
+    summary: An unsalted MD5 meets a wordlist.
+    difficulty: intermediate
+    type: ctf
+    minutes: 12
+    xp: 110
+    tags: [crypto, passwords, ctf]
+    lab: ctf-lab
+    objectives: [Understand dictionary attacks on fast unsalted hashes]
+    lesson: |
+      **Challenge:** `~/challenges/hash.txt` contains a leaked unsalted MD5. `~/challenges/wordlist.txt` has candidate passwords. Find the match.
+
+      Hash each candidate (`echo -n WORD | md5sum`) and compare. This is exactly why fast unsalted hashes are unacceptable for passwords.
+    example: |
+      `echo -n dragon | md5sum`
+    questions:
+      - id: flag
+        type: flag
+        prompt: "Submit CF{password} with the cracked password."
+        answer: "CF{trustno1}"
+        hints: ["Try each word with echo -n WORD | md5sum.", "The hash begins 5fcfd4..."]
+        explanation: trustno1 hashes to 5fcfd41e... A real attacker would test billions of candidates per second on a GPU.
+      - id: fix
+        type: mcq
+        prompt: Which storage method would have made this attack impractical?
+        options: ["SHA-1", "Base64", "Argon2id with a unique salt", "Double MD5"]
+        answer: 2
+        hints: ["Slow and salted."]
+        explanation: Argon2id with salts.
+    related: [password-storage]
+
+  - id: ctf-packet-creds
+    title: "Basic Mistake"
+    summary: Credentials sent over cleartext HTTP.
+    difficulty: intermediate
+    type: ctf
+    minutes: 10
+    xp: 100
+    tags: [packets, networking, ctf]
+    lab: ctf-lab
+    objectives: [Decode HTTP Basic authentication from a capture]
+    lesson: |
+      **Challenge:** `~/challenges/capture.txt` is a packet capture export. Someone authenticated to the server. Recover what they sent.
+
+      HTTP Basic auth sends `Authorization: Basic <base64(user:password)>`.
+    example: |
+      `echo dXNlcjpwYXNz | base64 -d` prints `user:pass`.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag (the password part).
+        answer: "CF{plaintext_protocols_leak}"
+        verify: echo Y3RmdXNlcjpDRntwbGFpbnRleHRfcHJvdG9jb2xzX2xlYWt9 | base64 -d
+        hints: ["Find the Authorization header in frame 4.", "Decode the base64 after 'Basic'."]
+        explanation: Basic auth is only base64; without TLS anyone on the path can read it.
+      - id: user
+        type: short
+        prompt: "What username was used?"
+        answer: [ctfuser]
+        hints: ["Before the colon."]
+        explanation: ctfuser.
+    related: [ports-protocols]
+
+  - id: ctf-log-hunt
+    title: "Who Got In?"
+    summary: Find the brute forcer that succeeded.
+    difficulty: intermediate
+    type: ctf
+    minutes: 10
+    xp: 100
+    tags: [logs, ctf]
+    lab: ctf-lab
+    objectives: [Correlate failures and success in an access log]
+    lesson: |
+      **Challenge:** `~/challenges/access.log` shows login attempts. One IP brute-forced the login and then reached /admin. The flag is `CF{<that IP>}`.
+    example: |
+      `grep "POST /login" access.log | cut -d' ' -f1 | sort | uniq -c`
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit CF{IP}.
+        answer: "CF{198.51.100.77}"
+        hints: ["Count 401s per IP.", "Which IP got a 200 after many 401s and then visited /admin?"]
+        explanation: 198.51.100.77 failed 5 times, succeeded, then accessed /admin.
+      - id: fails
+        type: short
+        prompt: "How many failed (401) attempts did that IP make?"
+        answer: ["5"]
+        hints: ["grep 198.51.100.77 | grep 401"]
+        explanation: Five.
+    related: [linux-auth-logs]
+
+  - id: ctf-headers
+    title: "Read Between the Lines"
+    summary: The web page body is a distraction.
+    difficulty: beginner
+    type: ctf
+    minutes: 5
+    xp: 70
+    tags: [web, http, ctf]
+    lab: ctf-lab
+    objectives: [Inspect HTTP response headers]
+    lesson: |
+      **Challenge:** visit `http://ctf.lab/`. The page says to look closer. HTTP responses have more than a body.
+    example: |
+      `curl -i URL` shows headers.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{headers_hold_secrets}"
+        verify: curl -i http://ctf.lab/
+        hints: ["curl -i http://ctf.lab/"]
+        explanation: The flag was in an X-Flag header.
+      - id: header
+        type: short
+        prompt: "What was the header name?"
+        answer: [X-Flag]
+        hints: ["Starts with X-"]
+        explanation: X-Flag.
+    related: [http-messages]
+
+  - id: ctf-robots
+    title: "Do Not Enter"
+    summary: A file meant for crawlers points the way.
+    difficulty: beginner
+    type: ctf
+    minutes: 6
+    xp: 70
+    tags: [web, recon, ctf]
+    lab: ctf-lab
+    prerequisites: [ctf-headers]
+    objectives: [Use robots.txt for discovery]
+    lesson: |
+      **Challenge:** find the hidden panel on `http://ctf.lab`.
+    example: |
+      Many sites publish `/robots.txt`.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{robots_are_not_access_control}"
+        verify: curl http://ctf.lab/s3cr3t-panel/
+        hints: ["curl http://ctf.lab/robots.txt", "Then visit the disallowed path."]
+        explanation: robots.txt advertised the panel. Hidden is not protected.
+      - id: path
+        type: short
+        prompt: "Which path was disallowed?"
+        answer: [/s3cr3t-panel/, s3cr3t-panel, /s3cr3t-panel]
+        verify: curl http://ctf.lab/robots.txt
+        hints: ["Read robots.txt."]
+        explanation: /s3cr3t-panel/
+    related: [web-recon-misconfig]
+
+  - id: ctf-reverse
+    title: "Mirror Mirror"
+    summary: The flag reads the wrong way round.
+    difficulty: beginner
+    type: ctf
+    minutes: 5
+    xp: 60
+    tags: [encoding, ctf]
+    lab: ctf-lab
+    objectives: [Use rev to reverse text]
+    lesson: |
+      **Challenge:** `~/challenges/04-reversed.txt` ends with `{FC`. Something has been flipped.
+
+      The `rev` command reverses each line of input. Simple transformations like this are common warm-ups in CTFs and are sometimes used by malware to hide strings from naive scanners.
+    example: |
+      `echo olleh | rev` prints `hello`.
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{backwards_is_still_readable}"
+        verify: rev /home/ctf/challenges/04-reversed.txt
+        hints: ["Read the file backwards.", "rev ~/challenges/04-reversed.txt"]
+        explanation: "`rev` restores the original order. Obfuscation is not protection."
+      - id: cmd
+        type: short
+        prompt: "Which three-letter command reverses lines?"
+        answer: [rev]
+        hints: ["Short for reverse."]
+        explanation: rev.
+    related: [cli-encoding-tools]
+
+  - id: ctf-integrity
+    title: "Which Build Is Genuine?"
+    summary: Three downloads, one published checksum.
+    difficulty: intermediate
+    type: ctf
+    minutes: 10
+    xp: 100
+    tags: [hashing, forensics, ctf]
+    lab: ctf-lab
+    objectives: [Verify downloads against a published SHA-256]
+    lesson: |
+      **Challenge:** `~/challenges/downloads` contains three builds of the same release notes and the vendor's published SHA-256. Only one build matches. The flag format is explained in `PUBLISHED_SHA256.txt`.
+
+      Hash each file with `sha256sum` and compare carefully - even an extra space changes the hash completely.
+    example: |
+      `sha256sum ~/challenges/downloads/build-a.txt`
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{b_verified}"
+        hints: ["sha256sum each build-*.txt file.", "Compare against the first characters a381db..."]
+        explanation: Only build-b matches. Builds a and c differ by content and a single trailing space.
+      - id: why
+        type: truefalse
+        prompt: "A single added space changes the SHA-256 hash completely."
+        answer: true
+        hints: ["Avalanche effect."]
+        explanation: True.
+    related: [hashing-integrity, hashing-evidence]
+
+  - id: ctf-find-owner
+    title: "Ghost in the Drop"
+    summary: Something in /srv/drop belongs to someone unexpected.
+    difficulty: intermediate
+    type: ctf
+    minutes: 8
+    xp: 90
+    tags: [linux, forensics, ctf]
+    lab: ctf-lab
+    objectives: [Search files by owner with find]
+    lesson: |
+      **Challenge:** a user called `ghost` left something on this box under `/srv`. Find it.
+
+      `find PATH -user NAME` lists files owned by a user - useful in investigations to see everything an account touched.
+    example: |
+      `find /home -user ctf`
+    questions:
+      - id: flag
+        type: flag
+        prompt: Submit the flag.
+        answer: "CF{find_by_owner}"
+        verify: cat /srv/drop/.cache/sys.dat
+        hints: ["find /srv -user ghost", "Then cat the file it prints."]
+        explanation: The file was hidden in a dot-directory, but ownership gave it away.
+      - id: file
+        type: short
+        prompt: "What is the file name?"
+        answer: [sys.dat]
+        hints: ["Last part of the path."]
+        explanation: sys.dat.
+    related: [linux-finding-files]

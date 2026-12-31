@@ -1,0 +1,440 @@
+id: cli
+title: Command-Line Fundamentals
+order: 5
+level: beginner
+category: Systems
+summary: Combine small tools into powerful one-liners - pipes, redirection, text processing, encoding and hashing - the daily toolkit of analysts and testers.
+objectives:
+  - Chain commands with pipes, redirection, ; and &&
+  - Slice, count and rank data with cut, sort, uniq and wc
+  - Encode and decode data and compute file hashes
+  - Read shell scripts and predict their behaviour
+quests:
+  - id: cli-pipes-redirection
+    title: Pipes and Redirection
+    summary: Send one command's output into another and save results to files.
+    difficulty: beginner
+    type: lab
+    minutes: 15
+    xp: 50
+    tags: [cli, pipes, terminal]
+    lab: linux-basics
+    prerequisites: [linux-first-steps]
+    objectives:
+      - Connect commands with the pipe operator
+      - Write and append output to files with > and >>
+      - Understand standard input, output and error
+    lesson: |
+      ## Three standard streams
+      Every program has **stdin** (input), **stdout** (normal output) and **stderr** (errors).
+
+      ## The pipe `|`
+      `A | B` feeds A's stdout into B's stdin. Small tools become powerful together:
+      ```
+      cat /var/log/app.log | grep ERROR | wc -l
+      ```
+      reads the log, keeps error lines, and counts them.
+
+      ## Redirection
+      | Syntax | Effect |
+      |---|---|
+      | `cmd > file` | write stdout to file (**overwrite**) |
+      | `cmd >> file` | **append** stdout to file |
+      | `cmd 2> file` | write stderr to file (real shells) |
+      | `cmd < file` | read stdin from file (real shells) |
+
+      Be careful: `>` silently replaces the file. In the lab, `>` and `>>` work inside the simulated filesystem only.
+    example: |
+      ```
+      student@forge-ws01:~$ grep WARN /var/log/app.log > warnings.txt
+      student@forge-ws01:~$ grep ERROR /var/log/app.log >> warnings.txt
+      student@forge-ws01:~$ wc -l warnings.txt
+      6 warnings.txt
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Count the ERROR lines in `/var/log/app.log` using a **pipe** into `wc -l` (not grep -c)."
+        solution: grep ERROR /var/log/app.log | wc -l
+        check: { command: "\\|\\s*wc\\s+-l", output: "4" }
+        hints: ["grep ERROR /var/log/app.log | wc -l"]
+        explanation: "`grep ERROR /var/log/app.log | wc -l` prints 4. Piping into `wc -l` works for any command's output."
+      - id: q2
+        type: command
+        prompt: "Save every line containing `WARN` from `/var/log/app.log` into a new file `~/warnings.txt`."
+        solution: grep WARN /var/log/app.log > /home/student/warnings.txt
+        check: { command: ">\\s*\\S*warnings\\.txt", fileContains: { path: /home/student/warnings.txt, text: deprecated API } }
+        hints: ["grep WARN /var/log/app.log > warnings.txt"]
+        explanation: "`>` writes grep's output to warnings.txt, creating the file."
+      - id: q3
+        type: mcq
+        prompt: "What is the difference between `>` and `>>`?"
+        options: ["> appends, >> overwrites", "> overwrites, >> appends", "They are identical", ">> redirects errors"]
+        answer: 1
+        hints: ["Doubling the arrow adds to the end."]
+        explanation: "`>` truncates (overwrites) the file; `>>` appends."
+      - id: q4
+        type: predict
+        prompt: |
+          What does this print in the lab? (just the number)
+          ```
+          grep -v INFO /var/log/app.log | wc -l
+          ```
+        answer: ["6"]
+        verify: grep -v INFO /var/log/app.log | wc -l
+        hints: ["-v keeps lines that do NOT contain INFO: the WARN and ERROR lines.", "2 WARN + 4 ERROR"]
+        explanation: "The log has 2 WARN and 4 ERROR lines, so 6 non-INFO lines."
+      - id: q5
+        type: fill
+        prompt: "The stream number of standard error in a shell is ____ (as in `2>`)."
+        answer: ["2"]
+        hints: ["stdin is 0, stdout is 1."]
+        explanation: "stdin=0, stdout=1, **stderr=2**."
+    related: [cli-text-processing]
+    references:
+      - { title: "Bash manual - Redirections", url: "https://www.gnu.org/software/bash/manual/html_node/Redirections.html" }
+
+  - id: cli-text-processing
+    title: Slicing and Ranking Data
+    summary: Use cut, sort, uniq -c and head to turn a raw log into a ranked list of suspicious IPs.
+    difficulty: intermediate
+    type: lab
+    minutes: 25
+    xp: 90
+    tags: [cli, logs, text-processing]
+    lab: log-lab
+    prerequisites: [cli-pipes-redirection]
+    objectives:
+      - Extract fields with cut
+      - Count unique values with sort | uniq -c
+      - Rank results with sort -rn and head
+    lesson: |
+      ## The classic analyst pipeline
+      ```
+      cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -5
+      ```
+      1. `cut -d' ' -f1` - split each line on spaces, keep field 1 (the client IP).
+      2. `sort` - group identical values together (uniq only merges **adjacent** duplicates).
+      3. `uniq -c` - collapse duplicates and prefix a count.
+      4. `sort -rn` - numeric, reverse: biggest first.
+      5. `head -5` - top five.
+
+      ## cut
+      `-d` sets the delimiter, `-f` picks fields (`-f1,3` for several). Space-separated logs work well; for CSV use `-d,`.
+
+      ## A note on quoting
+      To pass a single space as the delimiter, quote it: `cut -d' ' -f1` or `cut -d " " -f1`.
+    example: |
+      ```
+      analyst@logs01:~$ grep Failed /var/log/auth.log | cut -d' ' -f9 | sort | uniq -c | sort -rn
+            3 bob
+            2 root
+            2 admin
+            ...
+      ```
+      Field numbers depend on the log format - always check one line first.
+    questions:
+      - id: q1
+        type: command
+        prompt: "Build the pipeline that counts requests per client IP in `/var/log/nginx/access.log` (cut field 1, sort, uniq -c)."
+        solution: cut -d' ' -f1 /var/log/nginx/access.log | sort | uniq -c
+        check: { command: "cut.*-f\\s*1.*access\\.log.*\\|\\s*sort.*\\|\\s*uniq\\s+-c", output: 192.0.2.66 }
+        hints: ["cut -d' ' -f1 /var/log/nginx/access.log | sort | uniq -c"]
+        explanation: "The pipeline prints each IP with its request count."
+      - id: q2
+        type: log
+        prompt: "Which client IP made the **most** requests in the nginx access log?"
+        answer: [10.10.0.21]
+        verify: cut -d' ' -f1 /var/log/nginx/access.log | sort | uniq -c | sort -rn | head -1
+        hints: ["Add `| sort -rn | head -1` to your pipeline."]
+        explanation: "10.10.0.21 made 5 requests - but volume alone is not maliciousness; it is a normal browser."
+      - id: q3
+        type: log
+        prompt: "Which IP's requests carry the `sqlmap` user agent?"
+        answer: [192.0.2.66]
+        verify: grep sqlmap /var/log/nginx/access.log
+        hints: ["grep sqlmap /var/log/nginx/access.log"]
+        explanation: "**192.0.2.66** ran sqlmap, an automated SQL injection tool, against /search."
+      - id: q4
+        type: short
+        prompt: "How many **distinct** user accounts appear in `Failed password` lines in /var/log/auth.log? (count `invalid user` names too)"
+        answer: ["6"]
+        hints: ["Failed attempts target root, admin, oracle, test, bob ... and one more?", "grep Failed /var/log/auth.log and list the names."]
+        explanation: "root, admin, oracle, test, bob and alice: **6** distinct accounts (alice's failure came from a different IP)."
+      - id: q5
+        type: mcq
+        prompt: "Why must you `sort` before `uniq -c`?"
+        options: ["uniq only merges adjacent identical lines", "uniq requires numeric input", "sort removes duplicates itself", "It is purely cosmetic"]
+        answer: 0
+        hints: ["Try uniq -c on unsorted data."]
+        explanation: "uniq compares each line to the previous one only, so duplicates must be adjacent."
+      - id: q6
+        type: fill
+        prompt: "To sort numbers in descending order use `sort -____` (two letters)"
+        answer: [rn, nr]
+        hints: ["numeric + reverse"]
+        explanation: "`sort -rn` (or `-nr`)."
+    related: [web-access-logs, linux-auth-logs]
+    references:
+      - { title: "GNU coreutils manual", url: "https://www.gnu.org/software/coreutils/manual/coreutils.html" }
+
+  - id: cli-encoding-tools
+    title: Encoding and Hashing on the Command Line
+    summary: Decode base64 blobs, reverse ROT13 and verify file integrity with hashes.
+    difficulty: beginner
+    type: lab
+    minutes: 20
+    xp: 70
+    tags: [cli, encoding, hashing]
+    lab: forensics-lab
+    prerequisites: [cli-pipes-redirection]
+    objectives:
+      - Encode and decode base64
+      - Compute MD5 and SHA-256 hashes and compare them
+      - Explain why encoding is not encryption
+    lesson: |
+      ## Encoding
+      Encoding changes representation so data survives a channel (email, URLs, JSON). It uses **no key** and is fully reversible.
+      - **Base64** uses A-Z, a-z, 0-9, `+`, `/` and `=` padding. Recognise it by that alphabet and lengths that are multiples of 4.
+      - **Hex** uses 0-9 and a-f.
+      - **ROT13** rotates letters by 13 - a toy cipher used to hide spoilers.
+
+      ```
+      echo hello | base64          -> aGVsbG8=
+      echo aGVsbG8= | base64 -d    -> hello
+      echo uryyb | tr a-z n-za-m   -> hello
+      ```
+
+      ## Hashing
+      A hash function maps any input to a fixed-size digest. Changing one bit changes the digest completely. Uses: integrity checks, evidence verification, malware identification.
+      ```
+      sha256sum file.iso
+      md5sum file.pdf
+      ```
+      MD5 and SHA-1 are broken for collision resistance; use **SHA-256** for anything security-relevant. In forensics, MD5 is still commonly recorded alongside SHA-256 for legacy compatibility.
+    example: |
+      ```
+      examiner@dfir01:~$ cat case-0423/notes.txt
+      upload done. dXNlIGRyb3Bib3...
+      examiner@dfir01:~$ echo dXNlIGRyb3Bib3guZXhhbXBsZSBhY2NvdW50IGpkb2UtcGVyc29uYWw= | base64 -d
+      ```
+    questions:
+      - id: q1
+        type: file
+        prompt: "`~/case-0423/notes.txt` contains a base64 string. Decode it. Which account name is mentioned?"
+        answer: [jdoe-personal]
+        hints: ["Copy the base64 string after 'upload done.' and pipe it into base64 -d.", "echo STRING | base64 -d"]
+        explanation: "It decodes to `use dropbox.example account jdoe-personal` - a personal cloud account used for the upload."
+      - id: q2
+        type: command
+        prompt: "Compute the **MD5** hash of `~/case-0423/q3-roadmap.pdf`."
+        solution: md5sum /home/examiner/case-0423/q3-roadmap.pdf
+        check: { command: "^md5sum\\s+\\S*q3-roadmap\\.pdf$", output: 036547605f6e3e027ec36fb6478c4948 }
+        hints: ["md5sum FILE"]
+        explanation: "md5sum prints the digest followed by the file name."
+      - id: q3
+        type: truefalse
+        prompt: "The MD5 you computed matches the `recorded-md5` value in `~/case-0423/hashes.txt`."
+        answer: true
+        hints: ["cat case-0423/hashes.txt and compare character by character."]
+        explanation: "True - the working copy is identical to the recorded original, so its integrity is confirmed."
+      - id: q4
+        type: predict
+        prompt: |
+          What does this print?
+          ```
+          echo uryyb | tr a-z n-za-m
+          ```
+        answer: [hello]
+        verify: echo uryyb | tr a-z n-za-m
+        hints: ["ROT13: u->h, r->e, y->l, b->o"]
+        explanation: "ROT13 of `uryyb` is `hello`. Applying ROT13 twice returns the original."
+      - id: q5
+        type: mcq
+        prompt: "Which statement about base64 is correct?"
+        options: ["It encrypts data with a key", "It is reversible by anyone without a key", "It always makes data smaller", "It is a hash function"]
+        answer: 1
+        hints: ["Is there a key?"]
+        explanation: "Base64 is an **encoding**: anyone can reverse it. It grows data by about a third."
+      - id: q6
+        type: mcq
+        prompt: "Which hash algorithm should you prefer for new integrity checks?"
+        options: [MD5, SHA-1, SHA-256, CRC32]
+        answer: 2
+        hints: ["Two of these have practical collision attacks."]
+        explanation: "**SHA-256**; MD5 and SHA-1 have practical collisions and CRC32 is not cryptographic."
+    related: [encoding-vs-encryption, hashing-evidence]
+    references:
+      - { title: "RFC 4648 - Base16, Base32, Base64", url: "https://www.rfc-editor.org/rfc/rfc4648" }
+
+  - id: cli-shell-scripts
+    title: Reading Shell Scripts
+    summary: Predict what bash scripts do - variables, conditionals, loops - and spot dangerous patterns.
+    difficulty: intermediate
+    type: coding
+    minutes: 20
+    xp: 80
+    tags: [cli, bash, scripting]
+    prerequisites: [cli-pipes-redirection]
+    artifacts:
+      - name: rotate.sh
+        kind: code
+        language: bash
+        content: |
+          #!/bin/bash
+          LOG_DIR=/var/log/app
+          MAX=3
+          count=0
+          for f in "$LOG_DIR"/*.log; do
+            count=$((count + 1))
+            if [ "$count" -gt "$MAX" ]; then
+              echo "skipping $f"
+              continue
+            fi
+            gzip "$f"
+          done
+          echo "processed $count files"
+      - name: install.sh
+        kind: code
+        language: bash
+        content: |
+          #!/bin/bash
+          # installer found on a forum
+          read -p "Directory to clean: " DIR
+          rm -rf $DIR/*
+          curl -s http://get.example.net/setup | sudo bash
+    objectives:
+      - Read variables, arithmetic, loops and conditionals in bash
+      - Predict a script's output
+      - Recognise unsafe constructs such as unquoted variables and curl-pipe-bash
+    lesson: |
+      ## Bash building blocks
+      ```bash
+      NAME=value              # no spaces around =
+      echo "$NAME"            # quote expansions
+      n=$((n + 1))            # arithmetic
+      if [ "$a" -gt 3 ]; then ...; fi
+      for f in *.log; do ...; done
+      ```
+      Comparison operators in `[ ]`: `-eq -ne -gt -lt -ge -le` for numbers, `=` and `!=` for strings, `-f` file exists, `-d` directory exists.
+
+      ## Dangerous patterns
+      - **Unquoted variables**: `rm -rf $DIR/*` - if DIR is empty this becomes `rm -rf /*`. Always quote and validate: `rm -rf "${DIR:?}"/*`.
+      - **curl | bash**: runs whatever the server returns, with no review, often as root.
+      - `eval` on user input - command injection.
+      - Secrets in scripts or in command-line arguments (visible in `ps`).
+
+      The Evidence tab has two scripts. Read them carefully; the forge-sh lab shell does not run bash scripts.
+    example: |
+      In `rotate.sh`, if `/var/log/app` holds 5 log files, the loop runs 5 times: files 1-3 are gzipped, files 4 and 5 print `skipping ...`, and the last line prints `processed 5 files` because `count` is incremented before the check.
+    questions:
+      - id: q1
+        type: predict
+        prompt: "If `/var/log/app` contains exactly **5** `.log` files, what is the final line printed by `rotate.sh`?"
+        answer: [processed 5 files]
+        hints: ["count increases on every iteration, even the skipped ones."]
+        explanation: "count is incremented before the `continue`, so it reaches 5: `processed 5 files`."
+      - id: q2
+        type: predict
+        prompt: "With the same 5 files, how many times does `rotate.sh` print a `skipping` line?"
+        answer: ["2"]
+        hints: ["Files 4 and 5 have count greater than MAX=3."]
+        explanation: "Only iterations 4 and 5 exceed MAX, so **2** skipping lines."
+      - id: q3
+        type: mcq
+        prompt: "In `install.sh`, what happens if the user just presses Enter at the prompt?"
+        options: ["Nothing", "The script exits safely", "It runs rm -rf /* (deletes from the root directory)", "It cleans the current directory"]
+        answer: 2
+        hints: ["Substitute an empty DIR into `rm -rf $DIR/*`."]
+        explanation: "With DIR empty, `$DIR/*` becomes `/*` - catastrophic deletion. Quote and validate input."
+      - id: q4
+        type: multi
+        prompt: "Which lines in `install.sh` are security problems? Select all that apply."
+        options: ["read -p ...", "rm -rf $DIR/*", "curl -s http://get.example.net/setup | sudo bash", "the shebang line"]
+        answer: [1, 2]
+        hints: ["One deletes unsafely, one executes unreviewed code from a plain HTTP URL as root."]
+        explanation: "The unquoted `rm -rf` and the curl-to-sudo-bash over **HTTP** (no integrity, no TLS) are the problems."
+      - id: q5
+        type: fill
+        prompt: "In bash, the numeric comparison for 'greater than' inside [ ] is ____"
+        answer: [-gt, gt]
+        hints: ["Two letters with a dash."]
+        explanation: "`-gt` (greater than). `>` inside `[ ]` is a redirection, a common bug."
+    related: [secrets-management, input-validation]
+    references:
+      - { title: "ShellCheck - shell script analysis", url: "https://www.shellcheck.net/" }
+
+  - id: cli-command-chaining
+    title: Chaining Commands and Variables
+    summary: Control execution with ; and &&, use environment variables, and understand why they matter for security.
+    difficulty: beginner
+    type: lab
+    minutes: 15
+    xp: 60
+    tags: [cli, terminal, variables]
+    lab: linux-basics
+    prerequisites: [cli-pipes-redirection]
+    objectives:
+      - Use ; and && to run commands in sequence
+      - Read and use environment variables
+      - Explain why command chaining enables command injection
+    lesson: |
+      ## Sequencing
+      | Operator | Behaviour |
+      |---|---|
+      | `a ; b` | run a, then b regardless |
+      | `a && b` | run b **only if a succeeded** (exit code 0) |
+      | `a \|\| b` | run b only if a failed (real shells) |
+
+      Every command returns an **exit code**: 0 = success, anything else = failure. `grep` returns 1 when nothing matches, which is useful in `&&` chains.
+
+      ## Variables
+      `$HOME`, `$USER`, `$PATH` and friends are environment variables. `echo $HOME` prints your home directory. **PATH** is the list of directories searched for programs - a writable directory early in PATH lets an attacker plant a fake `ls`.
+
+      ## Why this matters: command injection
+      If an application builds a shell command from user input, e.g. `ping -c 1 <input>`, then an input of `8.8.8.8; cat /etc/passwd` runs **two** commands. The chaining operators you just learned are the attacker's tools. The fix is to never pass user input to a shell - use APIs that take argument arrays.
+    example: |
+      ```
+      student@forge-ws01:~$ cd /nonexistent && ls
+      cd: /nonexistent: No such file or directory
+      student@forge-ws01:~$ cd /tmp ; pwd
+      /tmp
+      ```
+      The first `ls` never ran because `cd` failed.
+    questions:
+      - id: q1
+        type: command
+        prompt: "In **one line**, change into `~/documents` and, only if that succeeds, list it. Use `&&`."
+        solution: cd /home/student/documents && ls
+        check: { command: "^cd\\s+\\S*documents/?\\s*&&\\s*ls", output: report-q1.txt }
+        hints: ["cd documents && ls"]
+        explanation: "`&&` runs ls only after a successful cd."
+      - id: q2
+        type: command
+        prompt: "Print the value of the `HOME` environment variable with echo."
+        solution: echo $HOME
+        check: { command: "^echo\\s+\"?\\$\\{?HOME\\}?\"?$", output: /home/student }
+        hints: ["Variables are expanded with a $ prefix."]
+        explanation: "`echo $HOME` expands to /home/student."
+      - id: q3
+        type: mcq
+        prompt: "A web form passes its input into `ping -c 1 <input>` on the server. Which input demonstrates command injection?"
+        options: ["10.0.0.1", "10.0.0.1; id", "ping 10.0.0.1", "-c 5"]
+        answer: 1
+        hints: ["Which input adds a second command?"]
+        explanation: "`10.0.0.1; id` makes the shell run `id` after ping. Never build shell commands from untrusted input."
+      - id: q4
+        type: predict
+        prompt: "In a real shell, what exit code does `grep` return when it finds **no** matching lines?"
+        answer: ["1"]
+        hints: ["0 means success/match."]
+        explanation: "grep returns 0 on a match, **1** on no match, and 2 on errors."
+      - id: q5
+        type: truefalse
+        prompt: "With `a ; b`, command b runs even if command a fails."
+        answer: true
+        hints: [";' does not check the exit code."]
+        explanation: "True - `;` simply sequences commands."
+    related: [command-injection-secure, input-validation]
+    references:
+      - { title: "OWASP - Command Injection", url: "https://owasp.org/www-community/attacks/Command_Injection" }

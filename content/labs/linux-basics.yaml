@@ -1,0 +1,119 @@
+id: linux-basics
+title: Forge Workstation
+description: A small Linux workstation with a user home directory, system configuration files and application logs.
+hostname: forge-ws01
+user: student
+groups: [students]
+home: /home/student
+motd: "Tip: try 'ls -la' to include hidden files, and 'help' for every supported command."
+dirs:
+  - /home/student/downloads
+  - /mnt/usb
+  - { path: /root, mode: "700", owner: root }
+processes:
+  - { pid: 1, user: root, cmd: /sbin/init }
+  - { pid: 412, user: root, cmd: /usr/sbin/sshd -D }
+  - { pid: 588, user: www-data, cmd: "nginx: worker process" }
+  - { pid: 901, user: student, cmd: -bash }
+  - { pid: 1337, user: alice, cmd: python3 /opt/tools/backup.py }
+files:
+  /home/student/welcome.txt: |
+    Welcome to the Forge workstation, student.
+    This machine is simulated: every command you type is interpreted by CyberForge.
+    Start by exploring your home directory with ls.
+  /home/student/notes/todo.txt: |
+    - rotate the API key for the reporting service
+    - review firewall change request CR-2291
+    - finish the Linux fundamentals quest
+  /home/student/notes/meeting.txt: |
+    Security sync, Monday
+    Attendees: alice, bob, student
+    Action: bob to disable the legacy FTP service on files01
+    Action: alice to audit sudoers on all build hosts
+  /home/student/documents/report-q1.txt: |
+    Q1 vulnerability summary
+    critical: 2
+    high: 7
+    medium: 19
+    low: 31
+  /home/student/documents/report-q2.txt: |
+    Q2 vulnerability summary
+    critical: 0
+    high: 4
+    medium: 22
+    low: 40
+  /home/student/.secret_note: |
+    Hidden files start with a dot. The code word is: anvil
+  /home/student/.bash_history: |
+    ls
+    cd notes
+    cat todo.txt
+    sudo su
+  /home/student/projects/app/config.ini: |
+    [database]
+    host = db01.internal
+    port = 5432
+    user = app_rw
+    ; never commit real passwords - this one is a lab placeholder
+    password = Spring2026!
+    [logging]
+    level = INFO
+  /home/student/projects/app/README.md: |
+    # Inventory app
+    Internal tool. Configuration lives in config.ini.
+  /etc/hostname: forge-ws01
+  /etc/os-release: |
+    NAME="ForgeOS"
+    VERSION="2.4 (Anvil)"
+    ID=forgeos
+    PRETTY_NAME="ForgeOS 2.4 (Anvil)"
+  /etc/passwd: |
+    root:x:0:0:root:/root:/bin/bash
+    daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+    www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+    backup:x:34:34:backup:/var/backups:/usr/sbin/nologin
+    student:x:1000:1000:Student,,,:/home/student:/bin/bash
+    alice:x:1001:1001:Alice Admin,,,:/home/alice:/bin/bash
+    bob:x:1002:1002:Bob Builder,,,:/home/bob:/bin/bash
+    svc_report:x:1003:1003:reporting service:/opt/report:/bin/bash
+  /etc/group: |
+    root:x:0:
+    sudo:x:27:alice
+    adm:x:4:alice,bob
+    students:x:1100:student
+  /etc/shadow:
+    content: "root:$6$Kq...:19800:0:99999:7:::\n"
+    mode: "600"
+    owner: root
+  /var/log/app.log: |
+    2026-03-14 08:00:01 INFO  service started
+    2026-03-14 08:00:02 INFO  connected to db01.internal
+    2026-03-14 08:05:13 WARN  slow query (1820 ms)
+    2026-03-14 08:11:40 ERROR payment gateway timeout
+    2026-03-14 08:11:41 INFO  retrying payment
+    2026-03-14 08:11:44 INFO  payment ok
+    2026-03-14 08:30:09 ERROR disk usage 91% on /var
+    2026-03-14 08:42:55 INFO  user alice logged in
+    2026-03-14 08:43:10 WARN  deprecated API v1 called by 10.10.0.77
+    2026-03-14 09:01:02 ERROR upstream returned 502
+    2026-03-14 09:01:30 INFO  upstream recovered
+    2026-03-14 09:15:00 INFO  nightly report queued
+    2026-03-14 09:20:18 ERROR report job failed: permission denied
+    2026-03-14 09:26:53 INFO  health check ok
+  /srv/archive/2019/old/deep/treasure.txt: |
+    You found it with find. The answer is: deep-dive
+  /srv/archive/2019/readme.txt: Old archive. Nothing to see here.
+  /opt/tools/backup.py: |
+    #!/usr/bin/env python3
+    # nightly backup helper (lab file)
+    print("backing up /home")
+  /root/root-only.txt:
+    content: "Only root can read this.\n"
+    mode: "600"
+    owner: root
+network:
+  interfaces:
+    - { name: eth0, ip: 10.10.0.5/24, mac: "02:42:0a:0a:00:05" }
+  gateway: 10.10.0.1
+  hosts:
+    10.10.0.1: { name: gateway, alive: true, latencyMs: 0.4 }

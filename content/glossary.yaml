@@ -1,0 +1,108 @@
+- { term: AAA, definition: "Authentication, authorization and accounting - proving identity, deciding permissions and recording activity.", related: [authentication, authorization] }
+- { term: ABAC, definition: "Attribute-based access control: decisions computed from attributes of the user, resource, action and environment.", related: [RBAC] }
+- { term: AES, definition: "Advanced Encryption Standard, the dominant symmetric block cipher, with 128, 192 or 256-bit keys.", related: [symmetric encryption] }
+- { term: Alert triage, definition: "The process of quickly deciding whether an alert is a true or false positive, how severe it is and what to do next.", related: [SOC] }
+- { term: APT, definition: "Advanced persistent threat: a well-resourced actor, often state-linked, that keeps long-term stealthy access.", related: [threat actor] }
+- { term: ARP spoofing, definition: "Sending forged ARP replies so traffic for another IP address is delivered to the attacker's MAC address, enabling man-in-the-middle attacks.", related: [MITM] }
+- { term: Asset, definition: "Anything of value to an organisation, such as data, systems, people or reputation." }
+- { term: Asymmetric encryption, definition: "Cryptography using a key pair: a public key to encrypt or verify and a private key to decrypt or sign.", related: [RSA, digital signature] }
+- { term: Attack surface, definition: "The sum of all points where an attacker could try to enter or extract data from a system." }
+- { term: Authentication, definition: "Verifying that an entity is who it claims to be, for example with a password, key or biometric." }
+- { term: Authorization, definition: "Deciding what an authenticated entity is allowed to do." }
+- { term: Availability, definition: "The property that systems and data are usable by authorised people when needed.", related: [CIA triad] }
+- { term: Backdoor, definition: "A hidden way to bypass normal authentication and regain access to a system." }
+- { term: Base64, definition: "An encoding that represents binary data with 64 printable characters. It provides no secrecy." }
+- { term: BEC, definition: "Business email compromise: fraud using a compromised or spoofed business mailbox, often to redirect payments." }
+- { term: Blue team, definition: "Defenders who protect, monitor and respond, as opposed to red teams who emulate attackers." }
+- { term: Brute force, definition: "Trying many passwords or keys until one works.", related: [password spraying] }
+- { term: C2, definition: "Command and control: the channel attackers use to send instructions to compromised systems." }
+- { term: Certificate authority, definition: "A trusted organisation that signs digital certificates binding public keys to identities." }
+- { term: Chain of custody, definition: "Documentation of who handled evidence, when and why, from collection to presentation." }
+- { term: CIA triad, definition: "Confidentiality, integrity and availability - the three core goals of information security." }
+- { term: Confidentiality, definition: "The property that information is only accessible to authorised people." }
+- { term: CORS, definition: "Cross-Origin Resource Sharing: HTTP headers that let a server allow chosen other origins to read its responses." }
+- { term: CSP, definition: "Content Security Policy: a response header restricting where a page may load scripts and other resources from." }
+- { term: CSRF, definition: "Cross-site request forgery: tricking a logged-in user's browser into sending an unwanted request to a site." }
+- { term: CVE, definition: "Common Vulnerabilities and Exposures: a public identifier for a specific vulnerability, such as CVE-2021-44228." }
+- { term: CVSS, definition: "Common Vulnerability Scoring System: a 0-10 severity score derived from exploitability and impact metrics." }
+- { term: Defense in depth, definition: "Layering multiple independent controls so the failure of one does not expose the asset." }
+- { term: DDoS, definition: "Distributed denial of service: overwhelming a service with traffic from many sources." }
+- { term: Digital signature, definition: "A value created with a private key that proves data integrity and origin when verified with the public key." }
+- { term: DKIM, definition: "DomainKeys Identified Mail: a cryptographic signature on email proving it was authorised by the signing domain." }
+- { term: DMARC, definition: "An email policy that checks the visible From domain aligns with SPF or DKIM and tells receivers how to handle failures." }
+- { term: DNS, definition: "Domain Name System: translates names like example.com into IP addresses." }
+- { term: Dwell time, definition: "How long an attacker remains undetected inside an environment." }
+- { term: EDR, definition: "Endpoint detection and response: agents that record endpoint activity, detect threats and allow response actions." }
+- { term: Encoding, definition: "Transforming data into another representation for transport. Reversible by anyone; not a security control." }
+- { term: Encryption, definition: "Transforming data with a key so only key holders can read it." }
+- { term: Exfiltration, definition: "Unauthorised transfer of data out of an organisation." }
+- { term: Exploit, definition: "Code or a technique that takes advantage of a vulnerability." }
+- { term: False positive, definition: "An alert raised for benign activity." }
+- { term: Firewall, definition: "A device or software that allows or blocks network traffic according to rules." }
+- { term: Forensics, definition: "Collecting, preserving and analysing digital evidence in a way that is reproducible and defensible." }
+- { term: Forward secrecy, definition: "A property of key exchange where compromise of long-term keys does not expose past session keys." }
+- { term: Hash function, definition: "A one-way function mapping any input to a fixed-size digest, used for integrity checks and fingerprints." }
+- { term: HMAC, definition: "A keyed hash that proves both integrity and authenticity of a message." }
+- { term: HSTS, definition: "HTTP Strict Transport Security: a header telling browsers to use only HTTPS for a site." }
+- { term: HttpOnly, definition: "A cookie attribute that prevents JavaScript from reading the cookie." }
+- { term: IDOR, definition: "Insecure direct object reference: accessing other users' objects by changing an identifier because ownership is not checked." }
+- { term: IDS, definition: "Intrusion detection system: monitors traffic or hosts and raises alerts on suspicious activity." }
+- { term: Incident, definition: "An event that violates security policy or threatens confidentiality, integrity or availability." }
+- { term: Integrity, definition: "The property that data is accurate and has not been modified without authorisation." }
+- { term: IOC, definition: "Indicator of compromise: an artifact such as a hash, IP or domain associated with malicious activity." }
+- { term: IPS, definition: "Intrusion prevention system: an inline IDS that can block malicious traffic." }
+- { term: JWT, definition: "JSON Web Token: a signed, base64url-encoded token carrying claims. Its payload is readable by anyone." }
+- { term: Kill chain, definition: "A model describing the stages of an intrusion from reconnaissance to actions on objectives." }
+- { term: Lateral movement, definition: "Moving from one compromised system to others inside a network." }
+- { term: Least privilege, definition: "Granting only the minimum access needed, for the minimum time." }
+- { term: MFA, definition: "Multi-factor authentication: requiring two or more different factor types, such as something you know and something you have." }
+- { term: MITM, definition: "Man-in-the-middle: an attacker positioned between two parties who can read or alter their traffic." }
+- { term: MITRE ATT&CK, definition: "A knowledge base of adversary tactics and techniques based on real-world observations." }
+- { term: NAT, definition: "Network address translation: rewriting addresses so many private hosts share public addresses." }
+- { term: Non-repudiation, definition: "Assurance that a party cannot deny having performed an action, typically via digital signatures." }
+- { term: OSINT, definition: "Open-source intelligence: information gathered from public sources." }
+- { term: OWASP, definition: "Open Worldwide Application Security Project, known for the OWASP Top 10 and many free security guides." }
+- { term: Parameterized query, definition: "A database query where values are sent separately from the SQL text, preventing SQL injection." }
+- { term: Password spraying, definition: "Trying a few common passwords against many accounts to avoid lockouts." }
+- { term: Patch, definition: "A software update that fixes bugs or vulnerabilities." }
+- { term: Penetration test, definition: "An authorised, scoped simulated attack to find and demonstrate vulnerabilities." }
+- { term: Persistence, definition: "Techniques attackers use to keep access across reboots and credential changes." }
+- { term: Phishing, definition: "Deceptive messages that trick people into revealing credentials or running malware." }
+- { term: PKI, definition: "Public key infrastructure: the CAs, certificates and processes that bind public keys to identities." }
+- { term: Port, definition: "A number from 0 to 65535 identifying a service on a host for TCP or UDP." }
+- { term: Privilege escalation, definition: "Gaining higher permissions than originally granted, such as becoming root or SYSTEM." }
+- { term: Ransomware, definition: "Malware that encrypts data and demands payment, often combined with data theft." }
+- { term: RBAC, definition: "Role-based access control: permissions assigned to roles, and roles assigned to users." }
+- { term: Reconnaissance, definition: "Gathering information about a target before an attack or assessment." }
+- { term: Red team, definition: "A team that emulates real adversaries to test an organisation's detection and response." }
+- { term: Risk, definition: "The potential for loss when a threat exploits a vulnerability; often estimated as likelihood times impact." }
+- { term: Salt, definition: "A unique random value combined with a password before hashing so identical passwords produce different hashes." }
+- { term: SameSite, definition: "A cookie attribute that limits sending cookies on cross-site requests, mitigating CSRF." }
+- { term: Segmentation, definition: "Dividing a network into zones with controlled traffic between them to limit an attacker's movement." }
+- { term: SIEM, definition: "Security information and event management: a platform that collects, correlates and searches security logs." }
+- { term: SOAR, definition: "Security orchestration, automation and response: tooling that automates investigation and response playbooks." }
+- { term: SOC, definition: "Security operations center: the team and facility that monitors, detects and responds to security events." }
+- { term: SPF, definition: "Sender Policy Framework: DNS records listing which servers may send mail for a domain." }
+- { term: SQL injection, definition: "Injecting SQL syntax through untrusted input so it changes the structure of a database query." }
+- { term: SSH, definition: "Secure Shell: an encrypted protocol for remote command-line access and file transfer." }
+- { term: Symmetric encryption, definition: "Encryption where the same key encrypts and decrypts." }
+- { term: TCP, definition: "Transmission Control Protocol: a reliable, connection-oriented transport protocol using a three-way handshake." }
+- { term: Threat, definition: "Anything that could exploit a vulnerability and cause harm." }
+- { term: Threat actor, definition: "An individual or group conducting malicious activity." }
+- { term: Threat hunting, definition: "Proactively searching for attackers who evaded existing detections." }
+- { term: TLP, definition: "Traffic Light Protocol: labels (RED, AMBER, GREEN, CLEAR) that say how widely shared information may be redistributed." }
+- { term: TLS, definition: "Transport Layer Security: the protocol that encrypts and authenticates connections such as HTTPS." }
+- { term: TTP, definition: "Tactics, techniques and procedures - how an adversary operates." }
+- { term: UDP, definition: "User Datagram Protocol: a connectionless, lightweight transport protocol." }
+- { term: VPN, definition: "Virtual private network: an encrypted tunnel connecting users or sites to a network." }
+- { term: Vulnerability, definition: "A weakness that could be exploited by a threat." }
+- { term: WAF, definition: "Web application firewall: filters HTTP requests to block attacks such as injection." }
+- { term: Web shell, definition: "A malicious script uploaded to a web server that lets an attacker run commands through HTTP requests." }
+- { term: XSS, definition: "Cross-site scripting: injecting script into pages viewed by other users because output is not properly encoded." }
+- { term: Zero trust, definition: "A security model that removes implicit trust based on network location and verifies every access request." }
+- { term: Excessive agency, definition: "Giving an AI assistant more tools, permissions or freedom to act than its job needs." }
+- { term: Indirect prompt injection, definition: "Prompt injection hidden in content an AI assistant reads for someone else, such as an e-mail or a web page." }
+- { term: Jailbreak, definition: "A message that gets an AI model to drop its safety training. Also: removing a phone maker's software restrictions." }
+- { term: LLM, definition: "Large language model: a program trained on large amounts of text that predicts what comes next." }
+- { term: Prompt injection, definition: "Text that makes an AI application follow an attacker's instructions instead of its developer's." }
+- { term: System prompt, definition: "The instructions a developer gives an AI model before the conversation starts. They guide it but enforce nothing." }

@@ -1,0 +1,345 @@
+id: auth
+title: Authentication and Access Control
+order: 17
+level: intermediate
+category: Identity
+summary: Prove who users are and control what they can do - factors and MFA, sessions and tokens, federated login and authorization models.
+objectives:
+  - Distinguish identification, authentication and authorization
+  - Evaluate password policies and MFA methods
+  - Secure sessions and JWTs
+  - Explain OAuth 2.0 and OpenID Connect at a high level
+  - Apply RBAC, ABAC and least privilege
+quests:
+  - id: authn-authz
+    title: Authentication vs Authorization
+    summary: Identification, authentication, authorization and accounting - the AAA model.
+    difficulty: beginner
+    type: lesson
+    minutes: 10
+    xp: 50
+    tags: [identity, authentication]
+    objectives:
+      - Define each A in AAA
+      - Name authentication factor types
+    lesson: |
+      ## Four steps
+      1. **Identification** - claim an identity (username).
+      2. **Authentication** - prove it (password, key, biometric).
+      3. **Authorization** - decide what that identity may do.
+      4. **Accounting** - record what it did (logs, audit trails).
+
+      ## Factors
+      | Factor | Examples |
+      |---|---|
+      | Something you **know** | password, PIN |
+      | Something you **have** | phone app, hardware key, smart card |
+      | Something you **are** | fingerprint, face |
+
+      **MFA** combines different *types* of factors. A password plus a security question is still one factor type.
+    example: |
+      A login with password plus a code from an authenticator app uses know + have: MFA. Two passwords would not be.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Checking whether a logged-in user may delete an invoice is...
+        options: [Identification, Authentication, Authorization, Accounting]
+        answer: 2
+        hints: ["What may they do?"]
+        explanation: Authorization.
+      - id: q2
+        type: mcq
+        prompt: A hardware security key is which factor type?
+        options: ["Something you know", "Something you have", "Something you are"]
+        answer: 1
+        hints: ["Physical object."]
+        explanation: Something you have.
+      - id: q3
+        type: truefalse
+        prompt: Password plus security question counts as multi-factor authentication.
+        answer: false
+        hints: ["Same factor type."]
+        explanation: False - both are knowledge.
+      - id: q4
+        type: fill
+        prompt: "Recording user actions in audit logs is the ____ part of AAA"
+        answer: [accounting, auditing]
+        hints: ["Third A."]
+        explanation: Accounting.
+      - id: q5
+        type: order
+        prompt: "Order the steps:"
+        items: [Identification, Authentication, Authorization, Accounting]
+        hints: ["Claim, prove, permit, record."]
+        explanation: Identification, authentication, authorization, accounting.
+    related: [passwords-mfa]
+    references:
+      - { title: "NIST SP 800-63 Digital Identity Guidelines", url: "https://pages.nist.gov/800-63-3/" }
+
+  - id: passwords-mfa
+    title: Password Policy and MFA
+    summary: Modern password guidance and the strength of different MFA methods.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [identity, mfa, passwords]
+    prerequisites: [authn-authz]
+    objectives:
+      - Apply NIST password guidance
+      - Rank MFA methods by phishing resistance
+    lesson: |
+      ## Modern password guidance (NIST 800-63B)
+      - Prefer **length** (at least 8, encourage 15+ passphrases) over complexity rules.
+      - Screen against breached/common passwords.
+      - **No forced periodic rotation** - change only on evidence of compromise.
+      - Allow paste and password managers.
+      - Rate-limit and lock out sensibly.
+
+      ## MFA strength (weaker to stronger)
+      1. SMS / voice codes - vulnerable to SIM swapping and interception
+      2. Email codes
+      3. TOTP authenticator apps
+      4. Push notifications - vulnerable to **MFA fatigue** (spam prompts until accepted); use number matching
+      5. **FIDO2/WebAuthn** security keys and passkeys - **phishing-resistant**, bound to the real site's origin
+
+      Any MFA greatly reduces account takeover compared with passwords alone.
+    example: |
+      An attacker with a stolen password sends 30 push prompts at 2 a.m. until the tired user taps Approve. Number matching (type the code shown on screen) and FIDO2 keys stop this.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which MFA method is phishing-resistant?
+        options: [SMS codes, TOTP apps, FIDO2 security keys, Email codes]
+        answer: 2
+        hints: ["Origin-bound."]
+        explanation: FIDO2/WebAuthn.
+      - id: q2
+        type: truefalse
+        prompt: NIST recommends forcing all users to change passwords every 90 days.
+        answer: false
+        hints: ["Only on compromise."]
+        explanation: False.
+      - id: q3
+        type: fill
+        prompt: "Spamming push prompts until a user approves is called MFA ____"
+        answer: [fatigue, bombing, spamming]
+        hints: ["Tiredness."]
+        explanation: MFA fatigue.
+      - id: q4
+        type: mcq
+        prompt: Which password is strongest?
+        options: ["P@ssw0rd!", "Summer2026!", "correct-horse-battery-lamp-orbit", "Admin123"]
+        answer: 2
+        hints: ["Length and unpredictability."]
+        explanation: The long random passphrase.
+      - id: q5
+        type: mcq
+        prompt: Which attack especially threatens SMS codes?
+        options: [SIM swapping, SQL injection, XSS, ARP spoofing]
+        answer: 0
+        hints: ["Phone number taken over."]
+        explanation: SIM swapping.
+    related: [password-storage, phishing-analysis]
+    references:
+      - { title: "NIST SP 800-63B", url: "https://pages.nist.gov/800-63-3/sp800-63b.html" }
+
+  - id: sessions-tokens
+    title: Sessions and JSON Web Tokens
+    summary: How applications keep users logged in, and common JWT pitfalls.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 80
+    tags: [identity, sessions, jwt]
+    prerequisites: [authn-authz]
+    artifacts:
+      - name: token.txt
+        kind: text
+        content: |
+          eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMDAxIiwicm9sZSI6ImN1c3RvbWVyIiwiZXhwIjoxNzczNDg0MDAwfQ.signature-omitted
+          header  (base64url): {"alg":"HS256","typ":"JWT"}
+          payload (base64url): {"sub":"1001","role":"customer","exp":1773484000}
+    objectives:
+      - Compare server-side sessions and JWTs
+      - Explain JWT structure
+      - Avoid common token mistakes
+    lesson: |
+      ## Server-side sessions
+      A random session ID in a cookie points to state on the server. Easy to revoke. Regenerate the ID after login (prevents **session fixation**), expire idle sessions, destroy on logout.
+
+      ## JWT
+      `header.payload.signature`, each part base64url. The payload is **readable by anyone** - signed, not encrypted. Servers must:
+      - verify the signature with an expected algorithm (reject `alg: none`; do not let the token choose)
+      - check `exp`, `iss`, `aud`
+      - use strong keys
+      - not store secrets in the payload
+
+      Revocation is hard with stateless JWTs: keep lifetimes short and use refresh tokens.
+    example: |
+      Decoding the evidence token shows role "customer". Changing it to "admin" breaks the signature; a server that skips verification would accept the forged role.
+    questions:
+      - id: q1
+        type: file
+        prompt: "What role does the token payload contain?"
+        answer: [customer]
+        hints: ["payload line."]
+        explanation: customer.
+      - id: q2
+        type: file
+        prompt: "Which signing algorithm does the header specify?"
+        answer: [HS256]
+        hints: ["alg"]
+        explanation: HS256 (HMAC-SHA256).
+      - id: q3
+        type: truefalse
+        prompt: Anyone holding a JWT can read its payload.
+        answer: true
+        hints: ["base64url, not encryption."]
+        explanation: True.
+      - id: q4
+        type: mcq
+        prompt: Why regenerate the session ID after login?
+        options: ["Performance", "To prevent session fixation", "To save storage", "For logging"]
+        answer: 1
+        hints: ["Attacker-chosen ID before login."]
+        explanation: Prevents session fixation.
+      - id: q5
+        type: fill
+        prompt: "A JWT header with alg ____ (no signature) must always be rejected"
+        answer: [none]
+        hints: ["No algorithm."]
+        explanation: alg none.
+    related: [http-messages, oauth-sso]
+    references:
+      - { title: "OWASP JWT Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html" }
+
+  - id: oauth-sso
+    title: Single Sign-On, OAuth 2.0 and OpenID Connect
+    summary: Understand delegated authorization and federated login.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 80
+    tags: [identity, oauth, sso]
+    prerequisites: [sessions-tokens]
+    objectives:
+      - Distinguish OAuth 2.0, OIDC and SAML
+      - Describe the authorization code flow with PKCE
+    lesson: |
+      ## Terms
+      - **SSO** - log in once at an identity provider (IdP), access many apps.
+      - **SAML** - XML-based federation, common in enterprises.
+      - **OAuth 2.0** - *authorization* delegation: an app gets an **access token** to call an API on the user's behalf, limited by **scopes**.
+      - **OpenID Connect (OIDC)** - an identity layer on OAuth 2.0 adding an **ID token** (a JWT about the user).
+
+      ## Authorization code flow + PKCE
+      1. App redirects user to the IdP with client_id, redirect_uri, scope, state, code_challenge.
+      2. User authenticates and consents.
+      3. IdP redirects back with a short-lived **code**.
+      4. App exchanges code (+ code_verifier) for tokens.
+
+      Security points: exact redirect URI matching, `state` against CSRF, PKCE against code interception, least-privilege scopes, and review **consent phishing** (malicious apps requesting broad scopes).
+    example: |
+      "Sign in with Google" on a news site uses OIDC: the site receives an ID token proving who you are, without ever seeing your Google password.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: OAuth 2.0 is primarily a framework for...
+        options: ["Encrypting disks", "Delegated authorization", "Password hashing", "Network routing"]
+        answer: 1
+        hints: ["Access tokens and scopes."]
+        explanation: Delegated authorization.
+      - id: q2
+        type: fill
+        prompt: "OIDC adds an ____ token describing the authenticated user"
+        answer: [ID, identity]
+        hints: ["Two letters."]
+        explanation: ID token.
+      - id: q3
+        type: mcq
+        prompt: Which parameter protects the OAuth redirect against CSRF?
+        options: [scope, state, client_id, response_type]
+        answer: 1
+        hints: ["Random value checked on return."]
+        explanation: state.
+      - id: q4
+        type: short
+        prompt: "Which extension protects the authorization code for public clients? (acronym)"
+        answer: [PKCE]
+        hints: ["Pronounced pixy."]
+        explanation: PKCE.
+      - id: q5
+        type: truefalse
+        prompt: With OIDC sign-in, the relying website receives the user's identity provider password.
+        answer: false
+        hints: ["Tokens, not passwords."]
+        explanation: False.
+    related: [authz-models]
+    references:
+      - { title: "OAuth 2.0 Security Best Current Practice (RFC 9700)", url: "https://www.rfc-editor.org/rfc/rfc9700" }
+
+  - id: authz-models
+    title: Authorization Models and Least Privilege
+    summary: DAC, MAC, RBAC and ABAC - and how privilege creep happens.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 70
+    tags: [identity, authorization]
+    prerequisites: [authn-authz]
+    objectives:
+      - Compare access control models
+      - Apply least privilege and separation of duties
+    lesson: |
+      ## Models
+      | Model | Who decides | Example |
+      |---|---|---|
+      | **DAC** discretionary | resource owner | file permissions you set yourself |
+      | **MAC** mandatory | central policy/labels | classified levels, SELinux |
+      | **RBAC** role-based | roles grant permissions | "Accountant" role |
+      | **ABAC** attribute-based | rules over attributes | allow if dept=finance and device=managed and time=working hours |
+
+      ## Principles
+      - **Least privilege** - minimum rights needed.
+      - **Separation of duties** - no single person can complete a sensitive process alone (create and approve a payment).
+      - **Privilege creep** - people accumulate rights as they change roles. Run periodic **access reviews** and remove access on leaving (joiner-mover-leaver).
+      - **Deny by default** and enforce on the server for every request.
+    example: |
+      An employee who moved from IT to marketing still had domain admin rights two years later. An access review removed them - before an attacker who phished the account could use them.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Granting permissions via job roles is...
+        options: [DAC, MAC, RBAC, ABAC]
+        answer: 2
+        hints: ["Role."]
+        explanation: RBAC.
+      - id: q2
+        type: mcq
+        prompt: A policy using department, device health and time of day is...
+        options: [DAC, RBAC, ABAC, MAC]
+        answer: 2
+        hints: ["Attributes."]
+        explanation: ABAC.
+      - id: q3
+        type: fill
+        prompt: "Accumulating unnecessary rights over time is privilege ____"
+        answer: [creep]
+        hints: ["Slowly growing."]
+        explanation: Privilege creep.
+      - id: q4
+        type: scenario
+        prompt: "The same person should not both create and approve a payment. Which principle? (three words)"
+        answer: [separation of duties, segregation of duties]
+        hints: ["Split the task."]
+        explanation: Separation of duties.
+      - id: q5
+        type: truefalse
+        prompt: Access control should deny by default.
+        answer: true
+        hints: ["Allow only what is explicitly granted."]
+        explanation: True.
+    related: [idor-access-control, linux-users-processes]
+    references:
+      - { title: "OWASP Authorization Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" }

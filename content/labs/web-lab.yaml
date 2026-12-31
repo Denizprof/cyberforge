@@ -1,0 +1,122 @@
+id: web-lab
+title: Acme Shop Test Instance
+description: An intentionally vulnerable mock web application (acme.lab) for practicing HTTP inspection and web reconnaissance. Responses are simulated.
+hostname: tester01
+user: student
+home: /home/student
+motd: "Web lab: the target is http://acme.lab (simulated, authorized). Use curl -i to see headers."
+files:
+  /home/student/engagement.txt: |
+    Engagement: Acme Shop web assessment (training)
+    Target: http://acme.lab only
+    Rules: no denial of service, report findings, stop if you find real customer data.
+network:
+  interfaces:
+    - { name: eth0, ip: 10.20.0.5/24 }
+  gateway: 10.20.0.1
+  dns:
+    acme.lab: 10.20.0.80
+    api.acme.lab: 10.20.0.81
+  hosts:
+    10.20.0.80:
+      name: acme-web
+      alive: true
+      ports: [80]
+      http:
+        /:
+          status: 200
+          headers: { Content-Type: text/html; charset=utf-8, Set-Cookie: "session=guest-7f3a; Path=/", X-Powered-By: "PHP/7.2.24" }
+          body: |
+            <html><head><title>Acme Shop</title></head>
+            <body><h1>Acme Shop</h1>
+            <!-- TODO: remove debug link before go-live: /debug/info -->
+            <a href="/products">Products</a> <a href="/login">Login</a>
+            </body></html>
+        /robots.txt:
+          status: 200
+          headers: { Content-Type: text/plain }
+          body: |
+            User-agent: *
+            Disallow: /admin
+            Disallow: /backup-2025/
+        /admin:
+          status: 403
+          headers: { Content-Type: text/html }
+          body: "<h1>403 Forbidden</h1>"
+        /backup-2025/:
+          status: 200
+          headers: { Content-Type: text/html }
+          body: |
+            <h1>Index of /backup-2025/</h1>
+            <a href="db-dump.sql">db-dump.sql</a>
+        /backup-2025/db-dump.sql:
+          status: 200
+          headers: { Content-Type: text/plain }
+          body: |
+            -- acme db dump (training data)
+            INSERT INTO users VALUES (1,'admin','5f4dcc3b5aa765d61d8327deb882cf99');
+        /debug/info:
+          status: 200
+          headers: { Content-Type: text/plain }
+          body: |
+            app=acme-shop env=staging debug=true
+            db_host=10.20.0.90 framework=custom-php 0.9
+        /.git/HEAD:
+          status: 200
+          headers: { Content-Type: text/plain }
+          body: "ref: refs/heads/main\n"
+        /products:
+          status: 200
+          headers: { Content-Type: text/html }
+          body: "<ul><li>Anvil - 120</li><li>Hammer - 25</li><li>Tongs - 18</li></ul>"
+        /login:
+          status: 200
+          headers: { Content-Type: text/html }
+          body: '<form method="POST" action="/login"><input name="user"><input name="pass" type="password"></form>'
+          variants:
+            POST user=admin&pass=admin:
+              status: 302
+              headers: { Location: /dashboard, Set-Cookie: "session=admin-91bc; Path=/" }
+              body: ""
+            POST:
+              status: 401
+              headers: { Content-Type: text/html }
+              body: "<p>Invalid username or password</p>"
+        /search:
+          status: 200
+          headers: { Content-Type: text/html }
+          body: "<p>Use /search?q=term</p>"
+          variants:
+            GET ?q=anvil:
+              status: 200
+              headers: { Content-Type: text/html }
+              body: "<p>Results for anvil: 1 product</p>"
+            GET ?q=<script>alert(1)</script>:
+              status: 200
+              headers: { Content-Type: text/html }
+              body: "<p>Results for <script>alert(1)</script>: 0 products</p>"
+    10.20.0.81:
+      name: acme-api
+      alive: true
+      ports: [80]
+      http:
+        /api/v1/health:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"status":"ok","version":"1.4.0"}'
+        /api/v1/users/1001:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"id":1001,"name":"Student Tester","email":"tester@acme.lab","role":"customer"}'
+        /api/v1/users/1002:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"id":1002,"name":"Dana Ruiz","email":"dana@acme.lab","role":"customer"}'
+        /api/v1/users/1:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"id":1,"name":"Site Admin","email":"admin@acme.lab","role":"admin","note":"IDOR lab: you should NOT be able to see this record"}'
+        /api/v1/orders/5001:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"order":5001,"user":1001,"total":120,"item":"Anvil"}'

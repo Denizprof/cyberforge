@@ -1,0 +1,373 @@
+id: netsec
+title: Network Security
+order: 19
+level: intermediate
+category: Networking
+summary: Protect networks with firewalls, segmentation, IDS/IPS, encrypted tunnels and secure wireless - and recognise common network attacks in traffic.
+objectives:
+  - Write and review firewall rules
+  - Explain IDS vs IPS and signature vs anomaly detection
+  - Compare VPN technologies and zero trust
+  - Secure wireless networks
+  - Detect ARP spoofing and other LAN attacks
+quests:
+  - id: firewalls-rules
+    title: Firewall Rules and Segmentation
+    summary: Read a rule set, find the mistakes and apply default-deny.
+    difficulty: intermediate
+    type: investigation
+    minutes: 18
+    xp: 90
+    tags: [netsec, firewall]
+    prerequisites: [ports-protocols]
+    artifacts:
+      - name: ruleset.txt
+        kind: config
+        content: |
+          # evaluated top to bottom, first match wins
+          1  allow  tcp  any            -> 10.10.0.20  port 443    # public web
+          2  allow  tcp  any            -> 10.10.0.20  port 80     # redirect to https
+          3  allow  tcp  10.10.0.0/24   -> 10.10.0.40  port 5432   # app to db
+          4  allow  tcp  any            -> 10.10.0.30  port 3389   # "temporary" admin access 2024
+          5  allow  any  any            -> any         any         # troubleshooting
+          6  deny   any  any            -> any         any
+    objectives:
+      - Understand first-match ordering
+      - Apply default-deny and least privilege to rules
+      - Explain segmentation
+    lesson: |
+      ## How firewalls evaluate
+      Most firewalls process rules **top to bottom**; the **first match wins**. A broad allow above a deny makes the deny useless.
+
+      ## Good practice
+      - **Default deny**: only explicitly needed flows are allowed.
+      - Specific sources, destinations and ports.
+      - Document an owner and reason for each rule; review regularly; remove temporary rules.
+      - Filter **egress** too: servers rarely need to reach the whole internet.
+
+      ## Segmentation
+      Split networks into zones (users, servers, management, OT) so a compromise in one cannot freely reach others. Micro-segmentation applies this per workload.
+
+      Stateful firewalls track connections; next-generation firewalls add application awareness and IPS.
+    example: |
+      Rule 3 lets every host in 10.10.0.0/24 reach the database - only the application server (10.10.0.20) needs it. Tightening the source reduces lateral movement options.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which rule number makes the final deny rule ineffective?"
+        answer: ["5"]
+        hints: ["allow any any."]
+        explanation: Rule 5 allows everything before the deny is reached.
+      - id: q2
+        type: file
+        prompt: "Which rule exposes RDP to the internet?"
+        answer: ["4"]
+        hints: ["Port 3389."]
+        explanation: Rule 4 - a forgotten temporary rule.
+      - id: q3
+        type: mcq
+        prompt: How should rule 3's source be tightened?
+        options: ["any", "10.10.0.20 (the app server) only", "0.0.0.0/0", "Remove port"]
+        answer: 1
+        hints: ["Who needs the DB?"]
+        explanation: Only the app server.
+      - id: q4
+        type: fill
+        prompt: "A policy that blocks everything not explicitly allowed is default ____"
+        answer: [deny]
+        hints: ["Opposite of allow."]
+        explanation: Default deny.
+      - id: q5
+        type: truefalse
+        prompt: Outbound (egress) filtering is unnecessary for servers.
+        answer: false
+        hints: ["C2 and exfiltration go outbound."]
+        explanation: False.
+    related: [ip-addressing, ids-ips]
+    references:
+      - { title: "NIST SP 800-41 Guidelines on Firewalls", url: "https://csrc.nist.gov/pubs/sp/800/41/r1/final" }
+
+  - id: ids-ips
+    title: IDS and IPS
+    summary: Detection versus prevention, signatures versus anomalies, and reading a Snort/Suricata-style rule.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 80
+    tags: [netsec, ids]
+    prerequisites: [firewalls-rules]
+    artifacts:
+      - name: rule.txt
+        kind: config
+        content: |
+          alert tcp $EXTERNAL_NET any -> $HOME_NET 445 (msg:"Inbound SMB from internet"; flags:S; threshold:type both, track by_src, count 20, seconds 60; sid:1000001; rev:1;)
+    objectives:
+      - Compare IDS and IPS placement and actions
+      - Compare signature and anomaly detection
+      - Read a basic rule
+    lesson: |
+      ## IDS vs IPS
+      | | IDS | IPS |
+      |---|---|---|
+      | Placement | passive (span/tap) | inline |
+      | Action | alert | alert **and block** |
+      | Risk | missed attacks | false positives block real traffic |
+
+      Network-based (NIDS) watch traffic; host-based (HIDS) watch a system.
+
+      ## Detection methods
+      - **Signature** - known patterns; precise, misses new attacks.
+      - **Anomaly/behaviour** - deviations from a baseline; finds new attacks, more false positives.
+
+      ## Encrypted traffic
+      With TLS everywhere, network sensors see less; metadata (JA3/JA4 fingerprints, SNI, flow volumes) and endpoint telemetry fill the gap.
+
+      Open-source engines: **Suricata**, **Snort**, **Zeek** (network monitoring/logging).
+    example: |
+      The sample rule alerts when one external source sends 20 SYNs to SMB within 60 seconds - a scan or worm.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which can block traffic?
+        options: [IDS, IPS]
+        answer: 1
+        hints: ["Prevention."]
+        explanation: IPS (inline).
+      - id: q2
+        type: file
+        prompt: "Which destination port does the rule watch?"
+        answer: ["445"]
+        hints: ["-> $HOME_NET ..."]
+        explanation: 445 (SMB).
+      - id: q3
+        type: file
+        prompt: "How many SYNs within the window trigger the alert?"
+        answer: ["20"]
+        hints: ["count"]
+        explanation: 20 in 60 seconds.
+      - id: q4
+        type: mcq
+        prompt: Which method best detects a never-seen-before attack?
+        options: [Signature, Anomaly-based]
+        answer: 1
+        hints: ["Deviation from normal."]
+        explanation: Anomaly-based.
+      - id: q5
+        type: multi
+        prompt: Which are open-source network security monitoring tools? Select all that apply.
+        options: [Suricata, Snort, Zeek, Excel]
+        answer: [0, 1, 2]
+        hints: ["Not the spreadsheet."]
+        explanation: Suricata, Snort and Zeek.
+    related: [tcp-handshake, detection-rules]
+    references:
+      - { title: "Suricata documentation", url: "https://docs.suricata.io/" }
+
+  - id: vpn-tls
+    title: VPNs, Remote Access and Zero Trust
+    summary: Site-to-site and remote-access VPNs, their risks, and the zero-trust alternative.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 70
+    tags: [netsec, vpn, zero-trust]
+    prerequisites: [firewalls-rules]
+    objectives:
+      - Compare IPsec, TLS VPNs and WireGuard
+      - Explain zero trust principles
+    lesson: |
+      ## VPNs
+      - **Site-to-site** links networks (often IPsec).
+      - **Remote access** connects users (TLS/SSL VPN, IPsec, WireGuard).
+      - **Split tunnel** sends only corporate traffic through the VPN; full tunnel sends everything.
+
+      VPN appliances are internet-facing and frequently targeted - patch them urgently and require MFA.
+
+      ## Zero trust
+      "Never trust, always verify": no implicit trust from network location.
+      - Strong identity and MFA for every access
+      - Device health checks
+      - Least-privilege, per-application access (ZTNA) instead of whole-network VPN access
+      - Continuous monitoring
+    example: |
+      With a traditional VPN, a contractor's laptop joins the whole internal network. With ZTNA, the contractor reaches only the one ticketing app, after identity and device checks.
+    questions:
+      - id: q1
+        type: fill
+        prompt: "The modern lightweight VPN protocol known for a small codebase is ____"
+        answer: [WireGuard]
+        hints: ["Wire..."]
+        explanation: WireGuard.
+      - id: q2
+        type: mcq
+        prompt: Zero trust primarily removes trust based on...
+        options: ["Passwords", "Network location", "Encryption", "Logging"]
+        answer: 1
+        hints: ["Inside vs outside."]
+        explanation: Network location.
+      - id: q3
+        type: truefalse
+        prompt: VPN gateways should be patched quickly because they are internet-facing targets.
+        answer: true
+        hints: ["Exposure."]
+        explanation: True.
+      - id: q4
+        type: mcq
+        prompt: In split tunnelling...
+        options: ["All traffic goes through the VPN", "Only corporate traffic goes through the VPN", "No encryption is used", "Two VPNs are needed"]
+        answer: 1
+        hints: ["Split."]
+        explanation: Only corporate traffic.
+      - id: q5
+        type: short
+        prompt: "What acronym describes per-application zero trust access?"
+        answer: [ZTNA]
+        hints: ["Zero Trust Network Access."]
+        explanation: ZTNA.
+    related: [tls-certificates]
+    references:
+      - { title: "NIST SP 800-207 Zero Trust Architecture", url: "https://csrc.nist.gov/pubs/sp/800/207/final" }
+
+  - id: wireless-security
+    title: Wireless Security
+    summary: WPA2, WPA3, enterprise authentication and rogue access points.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 70
+    tags: [netsec, wireless]
+    prerequisites: [osi-tcpip]
+    objectives:
+      - Compare WEP, WPA2 and WPA3
+      - Explain PSK vs Enterprise (802.1X)
+      - Recognise evil twin attacks
+    lesson: |
+      ## Generations
+      - **WEP** - broken, never use.
+      - **WPA2** - AES-CCMP; Personal (PSK) mode is vulnerable to offline guessing of weak passphrases from a captured handshake.
+      - **WPA3** - SAE replaces PSK handshake, resisting offline guessing; adds forward secrecy.
+
+      ## Personal vs Enterprise
+      **Personal** uses one shared passphrase. **Enterprise** uses **802.1X** with RADIUS so each user/device authenticates individually and can be revoked.
+
+      ## Threats
+      - **Evil twin / rogue AP** - fake network with a trusted name.
+      - Deauthentication floods (mitigated by Protected Management Frames, mandatory in WPA3).
+      - Weak passphrases.
+
+      Users should treat public Wi-Fi as hostile and rely on TLS/VPN.
+    example: |
+      A café network "CoffeeShop_Free" appears twice. One is an attacker's laptop capturing traffic from people who join the stronger signal.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which Wi-Fi security protocol is broken and must not be used?
+        options: [WEP, WPA2, WPA3]
+        answer: 0
+        hints: ["Oldest."]
+        explanation: WEP.
+      - id: q2
+        type: fill
+        prompt: "Enterprise Wi-Fi authentication uses IEEE 802.1____"
+        answer: [X, x]
+        hints: ["Port-based access control."]
+        explanation: 802.1X.
+      - id: q3
+        type: short
+        prompt: "What is the WPA3 handshake called? (acronym)"
+        answer: [SAE]
+        hints: ["Simultaneous Authentication of Equals."]
+        explanation: SAE.
+      - id: q4
+        type: fill
+        prompt: "A malicious access point imitating a legitimate network name is an evil ____"
+        answer: [twin]
+        hints: ["Identical sibling."]
+        explanation: Evil twin.
+      - id: q5
+        type: truefalse
+        prompt: With WPA2-Personal, a weak passphrase can be guessed offline from a captured handshake.
+        answer: true
+        hints: ["PSK weakness."]
+        explanation: True.
+    related: [network-attacks]
+    references:
+      - { title: "Wi-Fi Alliance - WPA3", url: "https://www.wi-fi.org/discover-wi-fi/security" }
+
+  - id: network-attacks
+    title: Detecting ARP Spoofing
+    summary: Spot a man-in-the-middle attack on a LAN from ARP traffic.
+    difficulty: advanced
+    type: investigation
+    minutes: 20
+    xp: 120
+    tags: [netsec, arp, mitm, packets]
+    prerequisites: [ids-ips]
+    artifacts:
+      - name: arp-capture.txt
+        kind: packets
+        content: |
+          No.  Time     Source             Destination        Proto  Info
+          1    0.000    02:42:0a:0a:00:01  ff:ff:ff:ff:ff:ff  ARP    Who has 10.10.0.21? Tell 10.10.0.1
+          2    0.001    02:42:0a:0a:00:15  02:42:0a:0a:00:01  ARP    10.10.0.21 is at 02:42:0a:0a:00:15
+          3    5.200    02:42:0a:0a:00:63  02:42:0a:0a:00:15  ARP    10.10.0.1 is at 02:42:0a:0a:00:63
+          4    5.201    02:42:0a:0a:00:63  02:42:0a:0a:00:01  ARP    10.10.0.21 is at 02:42:0a:0a:00:63
+          5    7.200    02:42:0a:0a:00:63  02:42:0a:0a:00:15  ARP    10.10.0.1 is at 02:42:0a:0a:00:63
+          6    7.201    02:42:0a:0a:00:63  02:42:0a:0a:00:01  ARP    10.10.0.21 is at 02:42:0a:0a:00:63
+          7    8.050    10.10.0.21         10.10.0.1          HTTP   POST /login (via 02:42:0a:0a:00:63)
+          note: 10.10.0.99 owns MAC 02:42:0a:0a:00:63 per DHCP lease table
+    objectives:
+      - Explain how ARP spoofing works
+      - Identify the attacker from ARP evidence
+      - Name mitigations
+    lesson: |
+      ## ARP
+      ARP maps IPv4 addresses to MAC addresses on a LAN. It has **no authentication**: hosts accept unsolicited replies ("gratuitous ARP").
+
+      ## Spoofing
+      An attacker repeatedly tells the victim "the gateway is at *my* MAC" and tells the gateway "the victim is at *my* MAC". Traffic flows through the attacker: a **man-in-the-middle**.
+
+      ## Signs
+      - Unsolicited ARP replies at regular intervals
+      - One MAC claiming multiple IPs
+      - Gateway MAC changing on clients
+
+      ## Mitigations
+      Dynamic ARP Inspection with DHCP snooping on switches, port security, segmentation, monitoring (arpwatch/IDS) and, above all, encryption (TLS) so intercepted traffic is useless.
+    example: |
+      Frames 3-6: MAC ...:63 claims to be both the gateway (10.10.0.1) and the victim (10.10.0.21), repeating every 2 seconds.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which MAC address is performing the spoofing?"
+        answer: ["02:42:0a:0a:00:63"]
+        hints: ["Claims multiple IPs."]
+        explanation: 02:42:0a:0a:00:63.
+      - id: q2
+        type: file
+        prompt: "Which IP address belongs to the attacker?"
+        answer: [10.10.0.99]
+        hints: ["note line."]
+        explanation: 10.10.0.99.
+      - id: q3
+        type: mcq
+        prompt: Which IP does the attacker impersonate to the victim?
+        options: ["10.10.0.1 (gateway)", "10.10.0.21", "10.10.0.99", "255.255.255.255"]
+        answer: 0
+        hints: ["Frame 3 sent to the victim."]
+        explanation: The gateway.
+      - id: q4
+        type: fill
+        prompt: "The switch feature that validates ARP packets against DHCP snooping data is Dynamic ARP ____"
+        answer: [Inspection]
+        hints: ["Abbreviated DAI."]
+        explanation: Dynamic ARP Inspection.
+      - id: q5
+        type: truefalse
+        prompt: TLS protects the content of a login even if traffic passes through an ARP-spoofing attacker.
+        answer: true
+        hints: ["Encryption end to end."]
+        explanation: True, provided certificate warnings are not ignored.
+    related: [osi-tcpip, wireless-security]
+    references:
+      - { title: "MITRE ATT&CK T1557.002 ARP Cache Poisoning", url: "https://attack.mitre.org/techniques/T1557/002/" }

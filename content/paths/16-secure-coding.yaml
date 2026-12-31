@@ -1,0 +1,372 @@
+id: secure-coding
+title: Secure Coding
+order: 16
+level: intermediate
+category: Programming
+summary: Write code that resists attack - input validation, parameterized queries, output encoding, safe process execution and secret handling - through code review exercises.
+objectives:
+  - Validate input with allow-lists
+  - Use parameterized queries
+  - Encode output for its context
+  - Avoid shell injection
+  - Manage secrets safely
+quests:
+  - id: input-validation
+    title: Input Validation
+    summary: Allow-lists, type checks and canonicalisation - and why blocklists fail.
+    difficulty: intermediate
+    type: coding
+    minutes: 15
+    xp: 70
+    tags: [secure-coding, validation]
+    prerequisites: [owasp-top10]
+    artifacts:
+      - name: upload.py
+        kind: code
+        language: python
+        content: |
+          ALLOWED = {".png", ".jpg", ".pdf"}
+          def save_upload(filename, data):
+              if "../" in filename:            # blocklist
+                  raise ValueError("bad name")
+              path = "/srv/uploads/" + filename
+              open(path, "wb").write(data)
+    objectives:
+      - Prefer allow-lists over blocklists
+      - Validate after canonicalisation
+      - Prevent path traversal
+    lesson: |
+      ## Principles
+      - Validate on the **server**.
+      - Use **allow-lists** (what is permitted) rather than blocklists (what is forbidden) - attackers find the case you forgot.
+      - Check type, length, range, format.
+      - **Canonicalise** first (decode, normalise paths), then validate.
+      - Reject rather than try to "fix" bad input.
+
+      ## Path traversal
+      `../` sequences escape a directory. Blocking the literal string misses `..\`, URL-encoded `%2e%2e%2f`, absolute paths and more. Safe approach: generate your own file names, or resolve the full path and verify it stays inside the intended directory.
+
+      Validation is not output encoding: it reduces attack surface but does not replace parameterized queries or escaping.
+    example: |
+      Safer version: take only the extension from the user, check it against ALLOWED, and save as `uuid4().hex + ext` inside the upload directory.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which approach is more robust?
+        options: [Blocklist, Allow-list]
+        answer: 1
+        hints: ["Define what is allowed."]
+        explanation: Allow-lists.
+      - id: q2
+        type: multi
+        prompt: Which filenames bypass the check in upload.py? Select all that apply.
+        options: ["..\\..\\etc\\passwd", "/etc/cron.d/job", "photo.png", "..%2f..%2fapp.py (if decoded later)"]
+        answer: [0, 1, 3]
+        hints: ["Only the literal ../ is blocked."]
+        explanation: Backslashes, absolute paths and encoded sequences bypass it.
+      - id: q3
+        type: file
+        prompt: "Which variable in upload.py defines allowed extensions but is never used?"
+        answer: [ALLOWED]
+        hints: ["Top of the file."]
+        explanation: ALLOWED is defined but not checked.
+      - id: q4
+        type: truefalse
+        prompt: Input should be canonicalised before it is validated.
+        answer: true
+        hints: ["Decode then check."]
+        explanation: True.
+      - id: q5
+        type: fill
+        prompt: "Using ../ to escape a directory is called path ____"
+        answer: [traversal]
+        hints: ["Directory ____"]
+        explanation: Path traversal.
+    related: [parameterized-queries]
+    references:
+      - { title: "OWASP Input Validation Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html" }
+
+  - id: parameterized-queries
+    title: Parameterized Queries in Practice
+    summary: Review database code in several languages and pick the safe versions.
+    difficulty: intermediate
+    type: coding
+    minutes: 15
+    xp: 70
+    tags: [secure-coding, sqli]
+    prerequisites: [sql-injection]
+    artifacts:
+      - name: queries.txt
+        kind: code
+        content: |
+          A) cursor.execute("SELECT * FROM users WHERE email = '%s'" % email)          # Python
+          B) cursor.execute("SELECT * FROM users WHERE email = %s", (email,))          # Python
+          C) db.query(`SELECT * FROM orders WHERE id = ${req.params.id}`)               # Node
+          D) db.query("SELECT * FROM orders WHERE id = $1", [req.params.id])           # Node
+          E) stmt = conn.prepareStatement("SELECT * FROM t WHERE name = ?"); stmt.setString(1, name);  // Java
+          F) "SELECT * FROM t ORDER BY " + sortColumn                                  // any
+    objectives:
+      - Distinguish string formatting from parameter binding
+      - Handle identifiers safely
+    lesson: |
+      ## Binding vs formatting
+      Placeholders differ by driver (`?`, `%s`, `$1`, `:name`) but the rule is the same: **pass values separately** to the driver. Python's `%` operator or JavaScript template strings are just string building, even if they look like placeholders.
+
+      ## Identifiers
+      Table and column names (ORDER BY, table names) cannot be parameters. Map user choices through an allow-list: `{"name": "name", "date": "created_at"}[choice]`.
+
+      ## ORMs
+      ORMs parameterise by default, but raw-query escape hatches reintroduce risk.
+    example: |
+      B looks similar to A, but in B the tuple is passed to execute(), so the driver binds it safely. In A, Python formats the string before the driver sees it.
+    questions:
+      - id: q1
+        type: multi
+        prompt: Which lines are safe from SQL injection? Select all that apply.
+        options: [A, B, C, D, E, F]
+        answer: [1, 3, 4]
+        hints: ["Values passed separately to the driver."]
+        explanation: B, D and E bind parameters.
+      - id: q2
+        type: mcq
+        prompt: How should F (user-chosen sort column) be fixed?
+        options: ["Parameterize the column name", "Map the input through an allow-list of known columns", "Escape quotes", "Base64 the input"]
+        answer: 1
+        hints: ["Identifiers cannot be bound."]
+        explanation: Allow-list mapping.
+      - id: q3
+        type: truefalse
+        prompt: A JavaScript template string with ${} is a parameterized query.
+        answer: false
+        hints: ["String interpolation."]
+        explanation: False.
+      - id: q4
+        type: file
+        prompt: "Which line letter uses Java PreparedStatement?"
+        answer: [E]
+        hints: ["setString"]
+        explanation: E.
+      - id: q5
+        type: fill
+        prompt: "In PostgreSQL drivers for Node, the first positional placeholder is written $____"
+        answer: ["1"]
+        hints: ["Line D."]
+        explanation: $1.
+    related: [sql-injection]
+    references:
+      - { title: "OWASP Query Parameterization Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html" }
+
+  - id: output-encoding
+    title: Context-Aware Output Encoding
+    summary: Fix XSS in a code review by choosing the right encoding and safe DOM APIs.
+    difficulty: intermediate
+    type: coding
+    minutes: 15
+    xp: 70
+    tags: [secure-coding, xss]
+    prerequisites: [xss]
+    artifacts:
+      - name: comments.js
+        kind: code
+        language: javascript
+        content: |
+          function render(comment) {
+            const div = document.createElement("div");
+            div.innerHTML = "<b>" + comment.author + "</b>: " + comment.text;   // line 3
+            document.getElementById("list").appendChild(div);
+          }
+          function renderSafe(comment) {
+            const b = document.createElement("b");
+            b.textContent = comment.author;
+            const div = document.createElement("div");
+            div.append(b, ": " + comment.text);
+            document.getElementById("list").appendChild(div);
+          }
+    objectives:
+      - Identify unsafe sinks
+      - Apply safe DOM construction
+    lesson: |
+      ## Sinks
+      Dangerous: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `setTimeout(string)`, `href="javascript:..."`.
+      Safe: `textContent`, `createElement` + `append`, framework bindings (React `{value}`).
+
+      ## Server side
+      Use template auto-escaping; never disable it for user data. When rich HTML is required, sanitise with a maintained library (e.g. DOMPurify) and pair with CSP.
+    example: |
+      `renderSafe` builds nodes and sets text, so a comment containing markup is shown literally instead of being parsed.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which line number in comments.js contains the unsafe sink?"
+        answer: ["3"]
+        hints: ["innerHTML"]
+        explanation: Line 3 uses innerHTML with user data.
+      - id: q2
+        type: mcq
+        prompt: Which property does renderSafe use for the author?
+        options: [innerHTML, textContent, outerHTML, value]
+        answer: 1
+        hints: ["Read the code."]
+        explanation: textContent.
+      - id: q3
+        type: multi
+        prompt: Which are dangerous sinks? Select all that apply.
+        options: [innerHTML, textContent, document.write, eval]
+        answer: [0, 2, 3]
+        hints: ["One is safe."]
+        explanation: innerHTML, document.write, eval.
+      - id: q4
+        type: short
+        prompt: "Name a well-known JavaScript HTML sanitiser library."
+        answer: [DOMPurify, dompurify]
+        hints: ["In the lesson."]
+        explanation: DOMPurify.
+      - id: q5
+        type: truefalse
+        prompt: React escapes values inserted with {value} by default.
+        answer: true
+        hints: ["Unless dangerouslySetInnerHTML."]
+        explanation: True.
+    related: [templating-output]
+    references:
+      - { title: "OWASP DOM based XSS Prevention", url: "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html" }
+
+  - id: command-injection-secure
+    title: Running Processes Safely
+    summary: Avoid OS command injection by never handing user input to a shell.
+    difficulty: intermediate
+    type: coding
+    minutes: 15
+    xp: 70
+    tags: [secure-coding, injection]
+    prerequisites: [input-validation]
+    artifacts:
+      - name: ping_service.py
+        kind: code
+        language: python
+        content: |
+          import subprocess, ipaddress
+          def ping_bad(host):
+              return subprocess.run("ping -c 1 " + host, shell=True, capture_output=True)
+          def ping_good(host):
+              ipaddress.ip_address(host)        # raises ValueError if not an IP
+              return subprocess.run(["ping", "-c", "1", host], capture_output=True, timeout=5)
+    objectives:
+      - Explain why shell=True is dangerous
+      - Use argument arrays and validation
+    lesson: |
+      ## The problem
+      With `shell=True` (Python), `exec()` (Node), `system()` (PHP/C), the string is parsed by a shell: `;`, `&&`, `|`, backticks and `$()` become operators.
+
+      ## Fixes, best first
+      1. Use a library API instead of a process (e.g. a DNS library instead of `nslookup`).
+      2. Pass an **argument array** with no shell: `subprocess.run(["ping", "-c", "1", host])`.
+      3. Validate input strictly (here: must parse as an IP).
+      4. Add timeouts and run with least privilege.
+
+      Also watch for **argument injection**: input starting with `-` may be read as an option; use `--` where supported.
+    example: |
+      CyberForge itself follows this: its optional Docker sandbox spawns `docker` with an argument array and `shell: false`, and pipes code over stdin instead of the command line.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which function in ping_service.py is vulnerable?
+        options: [ping_bad, ping_good, Both, Neither]
+        answer: 0
+        hints: ["shell=True with concatenation."]
+        explanation: ping_bad.
+      - id: q2
+        type: multi
+        prompt: Which make ping_good safe? Select all that apply.
+        options: ["Argument list without a shell", "IP address validation", "A timeout", "capture_output=True"]
+        answer: [0, 1]
+        hints: ["Timeout helps availability, not injection."]
+        explanation: No shell plus validation.
+      - id: q3
+        type: fill
+        prompt: "In Python's subprocess, the dangerous option is shell=____"
+        answer: ["True"]
+        hints: ["Boolean."]
+        explanation: shell=True.
+      - id: q4
+        type: truefalse
+        prompt: Escaping a few characters like ; is a reliable fix for command injection.
+        answer: false
+        hints: ["Many operators exist."]
+        explanation: False.
+      - id: q5
+        type: short
+        prompt: "What argument conventionally marks the end of options so later input is not treated as a flag?"
+        answer: ["--"]
+        match: exact
+        hints: ["Two characters."]
+        explanation: "--"
+    related: [cli-command-chaining]
+    references:
+      - { title: "OWASP OS Command Injection Defense", url: "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html" }
+
+  - id: secrets-management
+    title: Managing Secrets
+    summary: Keep keys and passwords out of code, rotate them and detect leaks.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [secure-coding, secrets]
+    prerequisites: [input-validation]
+    objectives:
+      - Choose where secrets should live
+      - Respond to a leaked secret
+    lesson: |
+      ## Where secrets belong
+      - A **secrets manager** (Vault, cloud key vaults) with access policies and audit logs.
+      - Environment variables injected at deploy time (acceptable, but visible to the process and children).
+      - Never in source code, config files committed to git, container images, or logs.
+
+      ## Detection
+      Secret scanners (gitleaks, trufflehog, platform push protection) catch keys before or after they are pushed.
+
+      ## Leak response
+      1. **Revoke/rotate** immediately - deleting the commit is not enough; history and forks keep it.
+      2. Review usage logs for abuse.
+      3. Fix the root cause.
+
+      Prefer short-lived credentials (workload identity, OIDC) over long-lived keys.
+    example: |
+      A developer pushes an AWS key. Within minutes automated scanners on public repos find it. The response is to deactivate the key, check CloudTrail for its use, and switch the pipeline to OIDC-issued temporary credentials.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: A key was committed and pushed. What is the first step?
+        options: ["Delete the commit", "Rotate/revoke the key", "Make the repo private", "Rename the variable"]
+        answer: 1
+        hints: ["Assume it is compromised."]
+        explanation: Revoke and rotate.
+      - id: q2
+        type: multi
+        prompt: Which are good places for secrets? Select all that apply.
+        options: ["A secrets manager", "Deployment-injected environment variables", "A comment in the code", "A Docker image layer"]
+        answer: [0, 1]
+        hints: ["Not in artifacts."]
+        explanation: Secrets manager or injected env vars.
+      - id: q3
+        type: short
+        prompt: "Name an open-source tool that scans git repositories for secrets."
+        answer: [gitleaks, trufflehog]
+        hints: ["git...leaks"]
+        explanation: gitleaks or trufflehog.
+      - id: q4
+        type: truefalse
+        prompt: Short-lived credentials reduce the impact of a leak.
+        answer: true
+        hints: ["They expire."]
+        explanation: True.
+      - id: q5
+        type: truefalse
+        prompt: Logging full request headers is safe even if they contain Authorization tokens.
+        answer: false
+        hints: ["Logs are widely readable."]
+        explanation: False.
+    related: [python-http-clients]
+    references:
+      - { title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html" }

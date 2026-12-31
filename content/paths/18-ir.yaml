@@ -1,0 +1,367 @@
+id: ir
+title: Incident Response
+order: 18
+level: intermediate
+category: Blue Team
+summary: Handle security incidents from preparation to lessons learned - including hands-on triage of a compromised web server and a ransomware decision scenario.
+objectives:
+  - Follow the NIST incident response lifecycle
+  - Triage a compromised host without destroying evidence
+  - Choose containment and eradication actions
+  - Make sound decisions under ransomware pressure
+  - Run an effective post-incident review
+quests:
+  - id: ir-lifecycle
+    title: The Incident Response Lifecycle
+    summary: Preparation, detection and analysis, containment/eradication/recovery, post-incident activity.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [incident-response]
+    prerequisites: [security-controls]
+    objectives:
+      - Name the NIST phases
+      - Distinguish events and incidents
+      - Describe preparation activities
+    lesson: |
+      ## NIST SP 800-61 phases
+      1. **Preparation** - plan, roles, contacts, tools, logging, playbooks, exercises.
+      2. **Detection and analysis** - recognise and scope the incident, prioritise.
+      3. **Containment, eradication and recovery** - stop spread, remove the cause, restore safely.
+      4. **Post-incident activity** - lessons learned, improvements.
+
+      (The SANS model splits these into PICERL: Preparation, Identification, Containment, Eradication, Recovery, Lessons learned.)
+
+      ## Event vs incident
+      An **event** is any observable occurrence. An **incident** violates security policy or threatens CIA. Most events are not incidents.
+
+      ## Communication
+      Use out-of-band channels if email may be compromised; involve legal, management and possibly regulators (breach notification deadlines such as GDPR's 72 hours).
+    example: |
+      A failed login is an event. Hundreds of failures followed by a success and new admin accounts is an incident.
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order the NIST IR phases:"
+        items: ["Preparation", "Detection and analysis", "Containment, eradication and recovery", "Post-incident activity"]
+        hints: ["Prepare first."]
+        explanation: Preparation, detection/analysis, containment/eradication/recovery, post-incident.
+      - id: q2
+        type: truefalse
+        prompt: Every security event is an incident.
+        answer: false
+        hints: ["Events are just observations."]
+        explanation: False.
+      - id: q3
+        type: fill
+        prompt: "Under GDPR, notifiable personal data breaches generally must be reported to the authority within ____ hours"
+        answer: ["72"]
+        hints: ["Three days."]
+        explanation: 72 hours.
+      - id: q4
+        type: mcq
+        prompt: Why use out-of-band communication during an incident?
+        options: ["It is faster", "The attacker may be reading normal channels like email", "It is cheaper", "Regulators require it"]
+        answer: 1
+        hints: ["Compromised mail."]
+        explanation: The attacker may monitor normal channels.
+      - id: q5
+        type: short
+        prompt: "Which NIST special publication is the incident handling guide? (number like 800-xx)"
+        answer: [800-61, sp 800-61]
+        hints: ["In the lesson."]
+        explanation: SP 800-61.
+    related: [triage-compromised-host]
+    references:
+      - { title: "NIST SP 800-61", url: "https://csrc.nist.gov/pubs/sp/800/61/r3/final" }
+
+  - id: triage-compromised-host
+    title: Triage a Compromised Web Server
+    summary: Investigate the EDR alert on web02 - find the entry point, malicious processes, persistence and the attacker's IP.
+    difficulty: advanced
+    type: investigation
+    minutes: 30
+    xp: 140
+    tags: [incident-response, linux, investigation]
+    lab: ir-lab
+    prerequisites: [ir-lifecycle, linux-users-processes]
+    objectives:
+      - Collect volatile information first
+      - Identify malicious processes, persistence and entry point
+      - Record indicators for containment
+    lesson: |
+      ## Triage order
+      1. Read the alert.
+      2. **Volatile data first**: running processes (`ps`), listening and established connections (`ss`).
+      3. Persistence: cron (`/var/spool/cron/crontabs`, `/etc/crontab`), SSH `authorized_keys`, services.
+      4. Entry point: web logs, uploads directories.
+      5. Record indicators (IPs, file paths, hashes) and timeline.
+
+      Do **not** delete files or reboot before collecting evidence - you may destroy what you need and alert the attacker.
+
+      The machine is simulated: nothing you run touches a real system.
+    example: |
+      ```
+      responder@web02:~$ ps
+      responder@web02:~$ ss -tulpn
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "List the running processes."
+        solution: ps
+        check: { command: "^ps", output: kworkerd }
+        hints: ["Two letters: ps"]
+        explanation: Two suspicious www-data processes appear.
+      - id: q2
+        type: short
+        prompt: "What is the full path of the cryptominer binary?"
+        answer: [/tmp/.cache/kworkerd]
+        verify: ps
+        hints: ["Process masquerading as a kernel worker."]
+        explanation: /tmp/.cache/kworkerd - hidden directory in /tmp.
+      - id: q3
+        type: short
+        prompt: "Which IP does the reverse shell process connect to?"
+        answer: [203.0.113.45]
+        verify: ps
+        hints: ["/dev/tcp/IP/port"]
+        explanation: 203.0.113.45 on port 4444.
+      - id: q4
+        type: command
+        prompt: "Find the persistence: show the www-data crontab file."
+        solution: cat /var/spool/cron/crontabs/www-data
+        check: { command: "cat\\s+\\S*crontabs/www-data", output: kworkerd }
+        hints: ["/var/spool/cron/crontabs/"]
+        explanation: The miner restarts every 5 minutes.
+      - id: q5
+        type: short
+        prompt: "Which uploaded file is the web shell? (path under /var/www/html)"
+        answer: [/var/www/html/uploads/avatar.php, uploads/avatar.php, avatar.php]
+        verify: grep -r system /var/www/html
+        hints: ["grep -r system /var/www/html"]
+        explanation: avatar.php runs commands from the c parameter.
+      - id: q6
+        type: short
+        prompt: "Which unusual port is listening (from ss)?"
+        answer: ["31337"]
+        verify: ss -tulpn
+        hints: ["ss -tulpn"]
+        explanation: 31337, opened by kworkerd.
+      - id: q7
+        type: multi
+        prompt: Which items are attacker persistence or access mechanisms? Select all that apply.
+        options: ["www-data crontab entry", "authorized_keys for www-data with kali@attacker key", "/etc/crontab hourly run-parts", "avatar.php web shell"]
+        answer: [0, 1, 3]
+        hints: ["One is a standard system entry."]
+        explanation: The run-parts line is normal.
+    related: [containment-eradication, syslog-cron-hunt]
+    references:
+      - { title: "MITRE ATT&CK T1505.003 Web Shell", url: "https://attack.mitre.org/techniques/T1505/003/" }
+
+  - id: containment-eradication
+    title: Containment, Eradication and Recovery
+    summary: Decide what to do about web02 and in which order.
+    difficulty: advanced
+    type: lesson
+    minutes: 15
+    xp: 110
+    tags: [incident-response]
+    prerequisites: [triage-compromised-host]
+    objectives:
+      - Choose containment strategies
+      - Plan eradication and safe recovery
+    lesson: |
+      ## Containment
+      - **Short-term**: isolate the host (EDR network isolation, firewall/VLAN change), block attacker IPs/domains, disable compromised accounts.
+      - **Long-term**: temporary fixes that let business continue while you prepare eradication.
+
+      Consider whether to act immediately or watch briefly to learn scope - but never at the cost of ongoing serious harm.
+
+      ## Eradication
+      Remove every foothold: web shells, cron jobs, keys, accounts, malware. Fix the root cause (the vulnerable upload). For deep compromise, **rebuild from known-good images** rather than cleaning.
+
+      ## Recovery
+      Restore from clean backups, patch, rotate all credentials the attacker may have touched, monitor closely for re-entry.
+    example: |
+      For web02: isolate it, preserve memory and disk images, block 203.0.113.45, rebuild the server from a hardened image, fix upload validation, rotate database and SSH credentials, and add detections for PHP files in uploads and outbound connections to mining pools.
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order the response for web02:"
+        items: ["Isolate the host and block attacker IP", "Preserve evidence (images)", "Rebuild from a known-good image", "Fix the upload vulnerability", "Restore service and monitor"]
+        hints: ["Contain, preserve, eradicate, fix, recover."]
+        explanation: Contain, preserve, rebuild, fix root cause, recover with monitoring.
+      - id: q2
+        type: mcq
+        prompt: Why rebuild rather than just delete the found files?
+        options: ["It is faster", "Unknown backdoors may remain", "Deleting is illegal", "Rebuild is required by GDPR"]
+        answer: 1
+        hints: ["You may not have found everything."]
+        explanation: Undiscovered persistence may remain.
+      - id: q3
+        type: truefalse
+        prompt: Credentials stored on or used from the compromised host should be rotated.
+        answer: true
+        hints: ["Assume exposure."]
+        explanation: True.
+      - id: q4
+        type: fill
+        prompt: "Removing the cause of the incident is the ____ phase"
+        answer: [eradication]
+        hints: ["Eradicate."]
+        explanation: Eradication.
+      - id: q5
+        type: mcq
+        prompt: Which is a short-term containment action?
+        options: ["Rewrite the app", "Network-isolate the server", "Hire more staff", "Annual audit"]
+        answer: 1
+        hints: ["Immediate."]
+        explanation: Network isolation.
+    related: [ransomware-scenario]
+    references:
+      - { title: "CISA - Incident Response Playbooks", url: "https://www.cisa.gov/sites/default/files/publications/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf" }
+
+  - id: ransomware-scenario
+    title: Ransomware Decision Scenario
+    summary: A tabletop exercise - prioritise actions as ransomware spreads through a company.
+    difficulty: advanced
+    type: investigation
+    minutes: 25
+    xp: 140
+    tags: [incident-response, ransomware, tabletop]
+    prerequisites: [containment-eradication, backup-recovery]
+    artifacts:
+      - name: timeline.txt
+        kind: log
+        content: |
+          06:02 Helpdesk: 3 users report files renamed *.locked and a note READ_ME_NOW.txt
+          06:05 EDR: mass file modification on FS01 (file server) by account CORP\svc_backup
+          06:07 EDR: same pattern starting on FS02
+          06:10 Note demands 40 BTC, threatens to publish stolen HR data in 72 hours
+          06:12 Firewall: 18 GB outbound from FS01 to 185.220.x.x overnight (02:00-04:30)
+          06:15 Backup console: last successful immutable snapshot 23:00 yesterday; online backup share is encrypted
+          06:20 CEO asks whether to pay
+    objectives:
+      - Prioritise containment in a live ransomware event
+      - Understand double extortion
+      - Identify recovery options and stakeholders
+    lesson: |
+      ## Priorities
+      1. **Contain spread**: isolate affected systems, disable the compromised account(s), block lateral movement (SMB between segments), consider cutting internet egress.
+      2. **Preserve evidence** and the ransom note.
+      3. **Assess backups**: which are clean and immutable?
+      4. Engage stakeholders: leadership, legal, insurer, law enforcement, communications, possibly regulators.
+      5. Recover from clean backups after eradication.
+
+      ## Double extortion
+      Modern groups steal data before encrypting, so restoring from backup does not remove the threat of publication - this becomes a **data breach** with notification duties.
+
+      ## Paying
+      Law enforcement and most governments advise against paying: no guarantee of decryption or deletion, funds criminals, and may violate sanctions. It is a business/legal decision, not a technical one.
+    example: |
+      The svc_backup account is encrypting both file servers - disabling it immediately is the highest-value single action.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: What is the single most urgent action at 06:07?
+        options: ["Reply to the attacker", "Disable CORP\\svc_backup and isolate FS01/FS02", "Restore from backup immediately", "Announce publicly"]
+        answer: 1
+        hints: ["Stop the spread."]
+        explanation: Disable the account and isolate the servers.
+      - id: q2
+        type: file
+        prompt: "When was the last clean immutable snapshot taken?"
+        answer: ["23:00", "23:00 yesterday"]
+        hints: ["06:15 line."]
+        explanation: 23:00 yesterday.
+      - id: q3
+        type: mcq
+        prompt: Why is this also a data breach?
+        options: ["Files were renamed", "18 GB was exfiltrated before encryption", "The CEO asked about paying", "Backups exist"]
+        answer: 1
+        hints: ["06:12"]
+        explanation: Data was stolen - double extortion.
+      - id: q4
+        type: multi
+        prompt: Who should be involved? Select all that apply.
+        options: ["Legal counsel", "Cyber insurer", "Law enforcement", "The attacker's affiliates"]
+        answer: [0, 1, 2]
+        hints: ["Not the attackers."]
+        explanation: Legal, insurer, law enforcement.
+      - id: q5
+        type: truefalse
+        prompt: Restoring from backups removes the threat of the stolen data being published.
+        answer: false
+        hints: ["Data already left."]
+        explanation: False.
+    related: [backup-recovery, post-incident-review]
+    references:
+      - { title: "CISA #StopRansomware", url: "https://www.cisa.gov/stopransomware" }
+
+  - id: post-incident-review
+    title: Lessons Learned
+    summary: Run a blameless post-incident review that produces real improvements.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 70
+    tags: [incident-response, improvement]
+    prerequisites: [ir-lifecycle]
+    objectives:
+      - Structure a post-incident review
+      - Turn findings into tracked actions and metrics
+    lesson: |
+      ## Blameless review
+      Focus on systems and processes, not individuals - people share more when they are not afraid of punishment.
+
+      ## Questions
+      - What happened, exactly when? (timeline)
+      - How was it detected, and how could it be detected sooner?
+      - What went well? What slowed us down?
+      - What is the root cause, and contributing factors?
+      - What will we change? (owner + due date)
+
+      ## Metrics
+      **MTTD** (mean time to detect), **MTTR** (mean time to respond/recover), dwell time.
+
+      Update playbooks, detections, training and architecture; then test changes in exercises.
+    example: |
+      Review of web02: detection took 14 minutes (good), but the vulnerable upload feature had been flagged in a pentest six months earlier and never fixed. Action: tie pentest findings to tracked tickets with SLAs.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Why make reviews blameless?
+        options: ["To avoid paperwork", "So people share information honestly", "Because nobody is responsible", "Legal requirement"]
+        answer: 1
+        hints: ["Fear hides facts."]
+        explanation: Honest information improves outcomes.
+      - id: q2
+        type: fill
+        prompt: "MTTD stands for mean time to ____"
+        answer: [detect]
+        hints: ["The D in MTTD."]
+        explanation: Detect.
+      - id: q3
+        type: truefalse
+        prompt: Every action from a review should have an owner and due date.
+        answer: true
+        hints: ["Otherwise nothing happens."]
+        explanation: True.
+      - id: q4
+        type: fill
+        prompt: "The time an attacker remains undetected in an environment is called ____ time"
+        answer: [dwell]
+        hints: ["They dwell."]
+        explanation: Dwell time.
+      - id: q5
+        type: mcq
+        prompt: Which is a root cause in the web02 example?
+        options: ["The EDR alerted", "An unfixed upload vulnerability known for months", "Analysts responded quickly", "The server ran Linux"]
+        answer: 1
+        hints: ["What allowed the attack?"]
+        explanation: The known, unfixed upload flaw.
+    related: [soc-metrics]
+    references:
+      - { title: "Google SRE - Postmortem culture", url: "https://sre.google/sre-book/postmortem-culture/" }

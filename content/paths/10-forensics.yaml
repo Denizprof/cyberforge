@@ -1,0 +1,364 @@
+id: forensics
+title: Digital Forensics
+order: 10
+level: intermediate
+category: Blue Team
+summary: Handle evidence correctly and reconstruct what happened - chain of custody, file signatures, metadata, hashing and timelines - in an insider data-theft case.
+objectives:
+  - Follow forensic process and chain of custody
+  - Identify true file types and read metadata
+  - Verify evidence integrity with hashes
+  - Build a timeline from multiple artifacts
+  - Explain volatile evidence and order of volatility
+quests:
+  - id: forensics-process
+    title: Forensic Process and Chain of Custody
+    summary: The principles that make evidence trustworthy - and admissible.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [forensics, process]
+    objectives:
+      - List the phases of a forensic investigation
+      - Explain chain of custody
+      - Explain the order of volatility
+    lesson: |
+      ## Phases
+      1. **Identification** - what evidence exists and where.
+      2. **Preservation / collection** - acquire it without altering it (write blockers, forensic images).
+      3. **Examination** - extract relevant data.
+      4. **Analysis** - interpret it and answer the investigative questions.
+      5. **Reporting** - document findings so others can reproduce them.
+
+      ## Chain of custody
+      A record of who handled each item, when, where and why, from collection to court. Gaps let the opposing side argue evidence was tampered with.
+
+      ## Integrity
+      Hash the original at acquisition (SHA-256, often MD5 too), work on **copies**, and re-hash to show nothing changed.
+
+      ## Order of volatility (RFC 3227)
+      Collect the most volatile first: CPU registers and cache -> **memory** (processes, network connections) -> temporary files -> disk -> remote logs -> backups/archives. Powering off a machine destroys RAM evidence.
+    example: |
+      An examiner images a laptop through a hardware write blocker, records the SHA-256 on the custody form, seals the drive in an evidence bag with a signed label, and analyses only a verified copy of the image.
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order these by volatility, most volatile first:"
+        items: ["CPU registers and cache", "RAM contents", "Disk contents", "Archived backups"]
+        hints: ["What disappears fastest?"]
+        explanation: Registers, RAM, disk, backups.
+      - id: q2
+        type: fill
+        prompt: "The documented record of who handled evidence and when is the chain of ____"
+        answer: [custody]
+        hints: ["Custody form."]
+        explanation: Chain of custody.
+      - id: q3
+        type: mcq
+        prompt: Why do examiners use a write blocker?
+        options: ["To speed up copying", "To prevent any modification of the original media", "To decrypt drives", "To hide evidence"]
+        answer: 1
+        hints: ["Preservation."]
+        explanation: It blocks writes to the source.
+      - id: q4
+        type: truefalse
+        prompt: Analysts should perform analysis directly on the original drive.
+        answer: false
+        hints: ["Work on copies."]
+        explanation: False.
+      - id: q5
+        type: mcq
+        prompt: Which RFC describes guidelines for evidence collection including order of volatility?
+        options: ["RFC 1918", "RFC 3227", "RFC 2104", "RFC 4648"]
+        answer: 1
+        hints: ["Mentioned in the lesson."]
+        explanation: RFC 3227.
+    related: [hashing-evidence, memory-forensics]
+    references:
+      - { title: "RFC 3227 - Evidence Collection and Archiving", url: "https://www.rfc-editor.org/rfc/rfc3227" }
+
+  - id: file-signatures-metadata
+    title: File Types and Metadata
+    summary: Examine the case folder, reveal a disguised executable and read document and photo metadata.
+    difficulty: intermediate
+    type: lab
+    minutes: 20
+    xp: 90
+    tags: [forensics, metadata]
+    lab: forensics-lab
+    prerequisites: [forensics-process]
+    objectives:
+      - Identify true file type independent of extension
+      - Extract document and image metadata
+    lesson: |
+      ## Extensions lie
+      Windows decides how to open a file by its extension, so attackers name executables `invoice.docx.exe`. The **file signature** (magic bytes) reveals the real type:
+      | Magic | Type |
+      |---|---|
+      | `MZ` | Windows executable |
+      | `%PDF` | PDF |
+      | `PK` | ZIP (also docx/xlsx) |
+      | `\xFF\xD8\xFF` / JFIF | JPEG |
+      | `\x7FELF` | Linux executable |
+
+      `file` reads signatures.
+
+      ## Metadata
+      Documents record author, last modifier, timestamps; photos store EXIF (camera, GPS, time). `exiftool` reads it. Metadata can be edited, so corroborate it with other evidence.
+
+      Evidence is in `~/case-0423` (simulated).
+    example: |
+      ```
+      examiner@dfir01:~$ file case-0423/invoice.docx.exe
+      case-0423/invoice.docx.exe: PE32 executable (GUI) Intel 80386, for MS Windows
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Use file to identify the real type of case-0423/invoice.docx.exe"
+        solution: file /home/examiner/case-0423/invoice.docx.exe
+        check: { command: "^file\\s+\\S*invoice\\.docx\\.exe", output: PE32 }
+        hints: ["file PATH"]
+        explanation: It is a Windows PE executable disguised with a double extension.
+      - id: q2
+        type: short
+        prompt: "Run exiftool on q3-roadmap.pdf. Who last modified it?"
+        answer: [j.doe]
+        verify: exiftool /home/examiner/case-0423/q3-roadmap.pdf
+        hints: ["Last Modified By"]
+        explanation: j.doe - the departing employee.
+      - id: q3
+        type: short
+        prompt: "Which phone model took holiday.jpg?"
+        answer: [Pixel 8]
+        verify: exiftool /home/examiner/case-0423/holiday.jpg
+        hints: ["Camera Model Name"]
+        explanation: Pixel 8.
+      - id: q4
+        type: mcq
+        prompt: "The holiday.jpg Comment field mentions a PK header. What might that indicate?"
+        options: ["The image is corrupt", "A ZIP archive may be appended to the image", "It is a PDF", "Nothing"]
+        answer: 1
+        hints: ["PK is the ZIP signature."]
+        explanation: Data appended after the JPEG - a simple way to hide files.
+      - id: q5
+        type: short
+        prompt: "What are the two magic bytes (as letters) at the start of a Windows executable?"
+        answer: [MZ]
+        hints: ["Mark Zbikowski's initials."]
+        explanation: MZ.
+    related: [ctf-exif, forensics-process]
+    references:
+      - { title: "Gary Kessler - File signatures table", url: "https://www.garykessler.net/library/file_sigs.html" }
+
+  - id: hashing-evidence
+    title: Verifying Evidence Integrity
+    summary: Hash working copies, compare against recorded values and recover a deleted planning note.
+    difficulty: intermediate
+    type: lab
+    minutes: 18
+    xp: 80
+    tags: [forensics, hashing]
+    lab: forensics-lab
+    prerequisites: [forensics-process]
+    objectives:
+      - Compute and compare evidence hashes
+      - Find hidden and trashed files
+    lesson: |
+      ## Why hash
+      A hash recorded at acquisition lets anyone later prove a copy is identical to the original. Any difference - even one byte - changes the hash.
+
+      ## Practice
+      - `sha256sum FILE`, `md5sum FILE`
+      - compare with the recorded values in `hashes.txt`
+      - `ls -la` reveals hidden folders such as `.Trash`
+
+      Deleted files often survive in trash folders, unallocated space, backups or cloud sync - the lab simulates a trash folder.
+    example: |
+      ```
+      examiner@dfir01:~$ md5sum case-0423/q3-roadmap.pdf
+      036547605f6e3e027ec36fb6478c4948  case-0423/q3-roadmap.pdf
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Compute the SHA-256 of case-0423/q3-roadmap.pdf"
+        solution: sha256sum /home/examiner/case-0423/q3-roadmap.pdf
+        check: { command: "^sha256sum\\s+\\S*q3-roadmap\\.pdf$", output: q3-roadmap.pdf }
+        hints: ["sha256sum PATH"]
+        explanation: sha256sum prints a 64-character digest.
+      - id: q2
+        type: command
+        prompt: "List the case folder including hidden entries to find the trash folder."
+        solution: ls -la /home/examiner/case-0423
+        check: { command: "^ls\\s+-\\w*a\\w*.*case-0423", output: .Trash }
+        hints: ["ls -la"]
+        explanation: The .Trash folder appears.
+      - id: q3
+        type: file
+        prompt: "Read the file in the trash. What is step 1 of the plan?"
+        answer: [copy roadmap to usb]
+        verify: cat /home/examiner/case-0423/.Trash/wipe-plan.txt
+        hints: ["cat case-0423/.Trash/wipe-plan.txt"]
+        explanation: The plan begins with copying the roadmap to USB.
+      - id: q4
+        type: short
+        prompt: "From usb-events.log, what is the USB device's label?"
+        answer: [SANDISK]
+        verify: cat /home/examiner/case-0423/usb-events.log
+        hints: ["label=..."]
+        explanation: SANDISK.
+      - id: q5
+        type: truefalse
+        prompt: If a working copy's hash matches the recorded hash, the copy is identical to the original.
+        answer: true
+        hints: ["Collision resistance."]
+        explanation: True for practical purposes.
+    related: [cli-encoding-tools, timeline-analysis]
+    references:
+      - { title: "NIST - Computer Forensics Tool Testing", url: "https://www.nist.gov/itl/ssd/software-quality-group/computer-forensics-tool-testing-program-cftt" }
+
+  - id: timeline-analysis
+    title: Building a Timeline
+    summary: Merge browser history, USB events and file metadata into one timeline of the suspected exfiltration.
+    difficulty: advanced
+    type: investigation
+    minutes: 25
+    xp: 120
+    tags: [forensics, timeline, investigation]
+    lab: forensics-lab
+    prerequisites: [file-signatures-metadata, hashing-evidence]
+    objectives:
+      - Correlate events from multiple sources
+      - Order events and draw conclusions supported by evidence
+    lesson: |
+      ## Why timelines
+      Individual artifacts tell fragments. A merged, sorted timeline shows the sequence: access, staging, exfiltration, cover-up.
+
+      ## Sources here
+      - `browser-history.csv` - web activity
+      - `usb-events.log` - device connections and copies
+      - document metadata (exiftool)
+
+      ## Pitfalls
+      - Time zones: normalise to UTC.
+      - Clock skew between devices.
+      - Metadata can be forged; corroborate with independent sources.
+
+      Report facts ("the file was copied to a USB device at 23:43:10") separately from conclusions.
+    example: |
+      23:41:09 roadmap downloaded from the corporate drive and also its metadata modify time; 23:43:10 copied to USB; 23:44:57 Dropbox upload page opened. Two independent sources agree.
+    questions:
+      - id: q1
+        type: log
+        prompt: "At what time (HH:MM:SS) was q3-roadmap.pdf copied to the USB device?"
+        answer: ["23:43:10"]
+        verify: grep roadmap /home/examiner/case-0423/usb-events.log
+        hints: ["usb-events.log"]
+        explanation: 23:43:10.
+      - id: q2
+        type: log
+        prompt: "Which external file-sharing site did the user open right after the USB copy?"
+        answer: [dropbox.example, dropbox]
+        verify: cat /home/examiner/case-0423/browser-history.csv
+        hints: ["browser-history.csv after 23:43"]
+        explanation: dropbox.example upload page at 23:44:57.
+      - id: q3
+        type: order
+        prompt: "Order the events:"
+        items: ["Opened Roadmaps folder on corporate drive", "USB SANDISK connected", "Downloaded q3-roadmap.pdf", "Copied roadmap to USB", "Opened Dropbox upload page", "Viewed job offer letter"]
+        hints: ["Use timestamps from both files."]
+        explanation: 23:12:40, 23:38:02, 23:41:09, 23:43:10, 23:44:57, 00:02:19.
+      - id: q4
+        type: scenario
+        prompt: "What is the most likely motive suggested by the final browser entry? (two words)"
+        answer: [new job, job offer, joining competitor]
+        hints: ["Last row of the history."]
+        explanation: An offer letter suggests the user was leaving for a new job.
+      - id: q5
+        type: mcq
+        prompt: Why normalise all timestamps to UTC?
+        options: ["It is required by Linux", "Sources may use different time zones, causing wrong ordering", "UTC is more accurate", "To save space"]
+        answer: 1
+        hints: ["Mixed zones."]
+        explanation: Mixed time zones corrupt event ordering.
+    related: [hashing-evidence, ir-lifecycle]
+    references:
+      - { title: "SANS - Digital Forensics timeline analysis", url: "https://www.sans.org/blog/digital-forensics-timeline-analysis/" }
+
+  - id: memory-forensics
+    title: Memory and Volatile Evidence
+    summary: What RAM can reveal that disks cannot, and how responders capture it.
+    difficulty: advanced
+    type: lesson
+    minutes: 15
+    xp: 100
+    tags: [forensics, memory]
+    prerequisites: [forensics-process]
+    artifacts:
+      - name: pslist.txt
+        kind: text
+        content: |
+          PID   PPID  Name              Path
+          4     0     System
+          612   4     smss.exe          \SystemRoot\System32\smss.exe
+          788   612   csrss.exe         C:\Windows\System32\csrss.exe
+          1020  880   svchost.exe       C:\Windows\System32\svchost.exe
+          3480  2200  WINWORD.EXE       C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE
+          3612  3480  powershell.exe    C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+          3700  3612  svchost.exe       C:\Users\Public\svchost.exe
+    objectives:
+      - List what memory analysis reveals
+      - Recognise suspicious parent-child process relations
+    lesson: |
+      ## Why memory
+      RAM holds running processes, network connections, loaded modules, decrypted data, encryption keys, command history and **fileless malware** that never touches disk.
+
+      ## Capture
+      Use a trusted acquisition tool (e.g. WinPmem, LiME, or EDR live response) *before* shutting down. Hash the dump.
+
+      ## Analysis
+      Frameworks like **Volatility** list processes (pslist/pstree), network connections, injected code (malfind) and command lines.
+
+      ## Suspicious patterns
+      - Office applications spawning `powershell.exe` or `cmd.exe`.
+      - System process names in wrong paths (svchost.exe outside System32).
+      - svchost.exe whose parent is not services.exe.
+    example: |
+      In pslist.txt, WINWORD.EXE (3480) spawned powershell.exe (3612), which spawned an svchost.exe from C:\Users\Public - a macro-to-payload chain.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which PID is the malicious svchost.exe?"
+        answer: ["3700"]
+        hints: ["Check the paths."]
+        explanation: PID 3700 runs from C:\Users\Public.
+      - id: q2
+        type: file
+        prompt: "Which application is the parent of powershell.exe?"
+        answer: [WINWORD.EXE, winword, microsoft word, word]
+        hints: ["PPID 3480."]
+        explanation: Word spawned PowerShell - typical malicious macro.
+      - id: q3
+        type: multi
+        prompt: What can memory analysis reveal that a disk image may not? Select all that apply.
+        options: ["Active network connections", "Fileless malware", "Encryption keys in use", "Files deleted years ago"]
+        answer: [0, 1, 2]
+        hints: ["Volatile state."]
+        explanation: Live state lives only in RAM.
+      - id: q4
+        type: fill
+        prompt: "A popular open-source memory forensics framework is ____"
+        answer: [Volatility, volatility3]
+        hints: ["Its name relates to volatile memory."]
+        explanation: Volatility.
+      - id: q5
+        type: truefalse
+        prompt: Pulling the power cord first is the best way to preserve RAM evidence.
+        answer: false
+        hints: ["RAM is lost without power."]
+        explanation: False - capture memory first.
+    related: [triage-compromised-host]
+    references:
+      - { title: "Volatility Foundation", url: "https://volatilityfoundation.org/" }

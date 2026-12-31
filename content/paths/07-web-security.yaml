@@ -1,0 +1,378 @@
+id: web-security
+title: Web Application Security
+order: 7
+level: intermediate
+category: Web
+summary: The most common web vulnerabilities, how to recognise them and how to fix them - practiced against an intentionally vulnerable local mock application.
+objectives:
+  - Summarise the OWASP Top 10 categories
+  - Explain and prevent SQL injection
+  - Explain and prevent cross-site scripting
+  - Recognise broken object-level authorization
+  - Find common misconfigurations during an authorized assessment
+quests:
+  - id: owasp-top10
+    title: The OWASP Top 10
+    summary: Tour the industry-standard list of the most critical web application security risks.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [web, owasp]
+    prerequisites: [web-architecture]
+    objectives:
+      - Name the OWASP Top 10 (2021) categories
+      - Map example bugs to categories
+    lesson: |
+      ## OWASP Top 10 (2021)
+      | # | Category | Example |
+      |---|---|---|
+      | A01 | Broken Access Control | user reads another user's invoice by changing an ID |
+      | A02 | Cryptographic Failures | passwords stored with MD5, data sent over HTTP |
+      | A03 | Injection | SQL, OS command and template injection; XSS is included here |
+      | A04 | Insecure Design | password reset flow with no rate limit by design |
+      | A05 | Security Misconfiguration | debug mode in production, default credentials |
+      | A06 | Vulnerable and Outdated Components | unpatched library with a known CVE |
+      | A07 | Identification and Authentication Failures | no MFA, session IDs in URLs |
+      | A08 | Software and Data Integrity Failures | unsigned updates, unsafe deserialization |
+      | A09 | Security Logging and Monitoring Failures | breaches go unnoticed for months |
+      | A10 | Server-Side Request Forgery | app fetches attacker-chosen internal URLs |
+
+      Broken access control moved to number one in 2021 because it was found in the vast majority of tested applications.
+
+      The list is an awareness document, not a complete standard - for testing requirements use the **OWASP ASVS**.
+    example: |
+      During a review you find: a `/debug` page enabled (A05), a jQuery version with a known CVE (A06) and an API that returns other customers' orders when you change the order number (A01). Each maps cleanly to a category, which helps prioritise and communicate.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which category is number one in the OWASP Top 10 2021?
+        options: [Injection, Broken Access Control, Cryptographic Failures, SSRF]
+        answer: 1
+        hints: ["It moved up from fifth place."]
+        explanation: A01 is Broken Access Control.
+      - id: q2
+        type: mcq
+        prompt: Storing passwords as unsalted MD5 belongs to which category?
+        options: [A02 Cryptographic Failures, A05 Security Misconfiguration, A09 Logging Failures, A10 SSRF]
+        answer: 0
+        hints: ["Weak cryptography."]
+        explanation: Weak or missing cryptography is A02.
+      - id: q3
+        type: short
+        prompt: "Which OWASP standard should you use for detailed verification requirements? (acronym)"
+        answer: [ASVS]
+        hints: ["Application Security Verification Standard."]
+        explanation: The OWASP ASVS.
+      - id: q4
+        type: mcq
+        prompt: An application left in debug mode with stack traces visible to users is an example of...
+        options: [Insecure Design, Security Misconfiguration, Injection, Integrity Failure]
+        answer: 1
+        hints: ["It is a setting, not a code flaw."]
+        explanation: A05 Security Misconfiguration.
+      - id: q5
+        type: fill
+        prompt: "SSRF stands for Server-Side Request ____"
+        answer: [Forgery]
+        hints: ["Like CSRF, but on the server."]
+        explanation: Server-Side Request Forgery.
+    related: [sql-injection, xss]
+    references:
+      - { title: "OWASP Top 10", url: "https://owasp.org/Top10/" }
+
+  - id: sql-injection
+    title: SQL Injection
+    summary: Understand how string-built queries become injectable and how parameterized queries fix them.
+    difficulty: intermediate
+    type: lesson
+    minutes: 20
+    xp: 90
+    tags: [web, sqli, injection]
+    prerequisites: [owasp-top10]
+    artifacts:
+      - name: login.php
+        kind: code
+        language: php
+        content: |
+          $user = $_POST['user'];
+          $pass = $_POST['pass'];
+          $sql = "SELECT id FROM users WHERE user = '" . $user . "' AND pass = '" . $pass . "'";
+          $row = $db->query($sql)->fetch();
+      - name: login-fixed.php
+        kind: code
+        language: php
+        content: |
+          $stmt = $db->prepare("SELECT id, pass_hash FROM users WHERE user = ?");
+          $stmt->execute([$_POST['user']]);
+          $row = $stmt->fetch();
+          $ok = $row && password_verify($_POST['pass'], $row['pass_hash']);
+    objectives:
+      - Explain why concatenating input into SQL is dangerous
+      - Recognise SQL injection in code and logs
+      - Fix it with parameterized queries
+    lesson: |
+      ## The bug
+      When code builds SQL by concatenating input, the input can change the **structure** of the query rather than just supplying a value. A quote character ends the string literal early, and whatever follows is interpreted as SQL.
+
+      ## Impact
+      Depending on the database and privileges: bypassing logins, reading any table, modifying data and, in some configurations, executing commands on the database server.
+
+      ## Recognising it
+      - Code that joins strings with SQL keywords and request data.
+      - Errors such as "syntax error near ..." when a quote is submitted.
+      - Logs with quotes, `UNION SELECT`, `--` comments or `SLEEP(` in parameters, and tool user agents such as sqlmap.
+
+      ## The fix
+      Use **parameterized queries** (prepared statements): the query structure is sent separately from the values, so input can never become SQL syntax. Add least-privilege database accounts, and never store plaintext passwords. Escaping functions and blocklists are fragile secondary measures.
+    example: |
+      In login.php the user value is pasted between quotes. In login-fixed.php the query uses a `?` placeholder, the value is bound separately, and the password is checked with a proper hash comparison.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: What is the root cause of SQL injection in login.php?
+        options: ["Using PHP", "Concatenating user input into the SQL string", "Using POST instead of GET", "Missing HTTPS"]
+        answer: 1
+        hints: ["Look at how $sql is built."]
+        explanation: Input is concatenated into the query text, letting it change the query structure.
+      - id: q2
+        type: mcq
+        prompt: Which is the primary defence against SQL injection?
+        options: ["Blocking the word SELECT", "Parameterized queries", "Base64-encoding input", "Client-side validation"]
+        answer: 1
+        hints: ["Separate code from data."]
+        explanation: Parameterized queries keep values out of the SQL grammar.
+      - id: q3
+        type: multi
+        prompt: Which log entries suggest SQL injection probing? Select all that apply.
+        options: ["/search?q=anvil", "/search?q=1' OR '1'='1", "/item?id=1 UNION SELECT password FROM users", "User-Agent: sqlmap/1.7"]
+        answer: [1, 2, 3]
+        hints: ["Quotes, UNION and injection tools."]
+        explanation: Only the plain search for anvil is benign.
+      - id: q4
+        type: file
+        prompt: "In login-fixed.php, which PHP function compares the submitted password with the stored hash?"
+        answer: [password_verify, password_verify()]
+        hints: ["Last line."]
+        explanation: password_verify checks a password against a bcrypt/argon2 hash in constant time.
+      - id: q5
+        type: truefalse
+        prompt: Running the application's database account with only the privileges it needs reduces the impact of SQL injection.
+        answer: true
+        hints: ["Defense in depth."]
+        explanation: True - least privilege limits what an injected query can do.
+    related: [parameterized-queries, ctf-hash-crack]
+    references:
+      - { title: "OWASP SQL Injection Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html" }
+
+  - id: xss
+    title: Cross-Site Scripting (XSS)
+    summary: Learn the three kinds of XSS, why they are dangerous and how encoding and CSP prevent them.
+    difficulty: intermediate
+    type: lesson
+    minutes: 20
+    xp: 90
+    tags: [web, xss, injection]
+    prerequisites: [owasp-top10]
+    objectives:
+      - Distinguish reflected, stored and DOM-based XSS
+      - Explain the impact of script running in a victim's browser
+      - Apply output encoding, HttpOnly cookies and CSP
+    lesson: |
+      ## What it is
+      XSS happens when untrusted data is included in a page without proper encoding, so the browser interprets it as markup or script. The script runs **with the victim's session** on the vulnerable site.
+
+      ## Types
+      | Type | Where the payload lives |
+      |---|---|
+      | Reflected | in the request (e.g. a search parameter) and echoed straight back |
+      | Stored | saved by the server (a comment, a profile) and shown to every visitor |
+      | DOM-based | client-side JavaScript writes attacker-controlled data into the page |
+
+      ## Impact
+      Acting as the victim, reading page data, changing settings, or showing fake login forms.
+
+      ## Defences
+      1. **Context-aware output encoding** (templating engines with auto-escaping).
+      2. Avoid dangerous sinks: `innerHTML`, `document.write`, `eval`; use `textContent`.
+      3. **Content-Security-Policy** restricting script sources.
+      4. **HttpOnly** session cookies.
+      5. Sanitise rich HTML with a vetted library when HTML input is truly needed.
+    example: |
+      A log shows `GET /search?q=%3Cscript%3Ealert(1)%3C/script%3E` and the response contains the unencoded tag. That is a reflected XSS test that succeeded. The fix is to encode the value when rendering the results page.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: A malicious comment saved on a blog runs script for every reader. Which XSS type is this?
+        options: [Reflected, Stored, DOM-based, Self]
+        answer: 1
+        hints: ["The server keeps it."]
+        explanation: Stored (persistent) XSS.
+      - id: q2
+        type: mcq
+        prompt: Which JavaScript property is the safe way to insert user text into an element?
+        options: [innerHTML, outerHTML, textContent, document.write]
+        answer: 2
+        hints: ["It never parses markup."]
+        explanation: textContent inserts text, never markup.
+      - id: q3
+        type: multi
+        prompt: Which measures reduce XSS risk or impact? Select all that apply.
+        options: ["Output encoding", "Content-Security-Policy", "HttpOnly cookies", "Longer passwords"]
+        answer: [0, 1, 2]
+        hints: ["Password length is unrelated."]
+        explanation: Encoding prevents it; CSP and HttpOnly limit damage.
+      - id: q4
+        type: fill
+        prompt: "XSS that occurs entirely in client-side JavaScript is called ____-based XSS"
+        answer: [DOM]
+        hints: ["Document Object Model."]
+        explanation: DOM-based XSS.
+      - id: q5
+        type: truefalse
+        prompt: XSS script runs in the victim's browser with the victim's session on the vulnerable site.
+        answer: true
+        hints: ["That is why it is dangerous."]
+        explanation: True.
+    related: [output-encoding, templating-output]
+    references:
+      - { title: "OWASP XSS Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html" }
+
+  - id: idor-access-control
+    title: Broken Object-Level Authorization
+    summary: Use the lab API to see how missing ownership checks expose other users' records, and how to fix them.
+    difficulty: intermediate
+    type: lab
+    minutes: 20
+    xp: 100
+    tags: [web, access-control, api]
+    lab: web-lab
+    prerequisites: [owasp-top10]
+    objectives:
+      - Explain IDOR / BOLA
+      - Observe it safely in the training API
+      - Describe the server-side fix
+    lesson: |
+      ## The flaw
+      An API returns an object by ID, e.g. `GET /api/v1/users/1001`. If the server only checks that the caller is logged in - not that the record **belongs to them** - changing the ID exposes other records. This is called IDOR (insecure direct object reference) or, in APIs, BOLA.
+
+      ## Fix
+      For every request: look up the object, then verify the authenticated user is allowed to access *that object* (owner, same tenant, or an appropriate role). Random IDs make guessing harder but are **not** authorization.
+
+      ## The lab
+      You are logged in as user **1001** at `http://api.acme.lab`. This mock API has no ownership check. Explore it only in this training lab.
+    example: |
+      ```
+      student@tester01:~$ curl http://api.acme.lab/api/v1/users/1001
+      {"id":1001,"name":"Student Tester",...}
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Fetch your own record, user 1001, from http://api.acme.lab/api/v1/users/1001"
+        solution: curl http://api.acme.lab/api/v1/users/1001
+        check: { command: "curl.*api\\.acme\\.lab/api/v1/users/1001", output: Student Tester }
+        hints: ["curl URL"]
+        explanation: This is the legitimate request.
+      - id: q2
+        type: command
+        prompt: "Now request the record with ID 1 to test whether the API checks ownership."
+        solution: curl http://api.acme.lab/api/v1/users/1
+        check: { command: "curl.*api\\.acme\\.lab/api/v1/users/1$", output: admin }
+        hints: ["Change the number at the end of the path."]
+        explanation: The API returns the admin record - the authorization check is missing.
+      - id: q3
+        type: short
+        prompt: "What role does user 1 have?"
+        answer: [admin]
+        verify: curl http://api.acme.lab/api/v1/users/1
+        hints: ["Read the JSON."]
+        explanation: The record shows role admin.
+      - id: q4
+        type: mcq
+        prompt: What is the correct fix?
+        options: ["Use longer IDs", "Hide the endpoint", "Check on the server that the requested object belongs to the caller", "Rate-limit requests"]
+        answer: 2
+        hints: ["Authorization per object."]
+        explanation: Object-level authorization checks on the server.
+      - id: q5
+        type: truefalse
+        prompt: Using random UUIDs instead of sequential IDs fully fixes IDOR.
+        answer: false
+        hints: ["IDs leak in URLs, logs and emails."]
+        explanation: False - unpredictable IDs only make discovery harder; authorization is still required.
+    related: [authz-models, owasp-top10]
+    references:
+      - { title: "OWASP API1:2023 Broken Object Level Authorization", url: "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/" }
+
+  - id: web-recon-misconfig
+    title: Finding Misconfigurations
+    summary: Review robots.txt, exposed files and debug pages on the authorized mock target and write remediation advice.
+    difficulty: intermediate
+    type: lab
+    minutes: 25
+    xp: 100
+    tags: [web, recon, misconfiguration]
+    lab: web-lab
+    prerequisites: [http-messages]
+    objectives:
+      - Read robots.txt and understand its limits
+      - Identify exposed backups, repository metadata and debug pages
+      - Recommend fixes
+    lesson: |
+      ## Always check scope first
+      Read `~/engagement.txt`. Only `http://acme.lab` is in scope.
+
+      ## Common misconfigurations
+      - **robots.txt** lists paths for crawlers to skip. It is public and is *not* access control - it often points straight at sensitive areas.
+      - **Exposed backups and dumps** (`.sql`, `.zip`, `.bak`) in the web root.
+      - **Repository metadata** (`/.git/`) that can reveal source code.
+      - **Debug endpoints** and verbose errors.
+      - Directory listing enabled.
+
+      ## Remediation
+      Remove backups and metadata from the web root, disable debug features in production, deny directory listing, and protect admin areas with authentication - not secrecy.
+    example: |
+      ```
+      student@tester01:~$ curl http://acme.lab/robots.txt
+      User-agent: *
+      Disallow: /admin
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Retrieve http://acme.lab/robots.txt"
+        solution: curl http://acme.lab/robots.txt
+        check: { command: "curl.*acme\\.lab/robots\\.txt", output: Disallow }
+        hints: ["curl URL"]
+        explanation: robots.txt lists /admin and /backup-2025/.
+      - id: q2
+        type: short
+        prompt: "Which file is listed in the /backup-2025/ directory?"
+        answer: [db-dump.sql]
+        verify: curl http://acme.lab/backup-2025/
+        hints: ["Request the directory URL."]
+        explanation: A database dump is publicly downloadable - a critical finding.
+      - id: q3
+        type: short
+        prompt: "What environment does /debug/info report the application is running in?"
+        answer: [staging]
+        verify: curl http://acme.lab/debug/info
+        hints: ["curl http://acme.lab/debug/info"]
+        explanation: It reports env=staging with debug=true - debug features exposed publicly.
+      - id: q4
+        type: truefalse
+        prompt: Listing a path in robots.txt prevents unauthorized users from accessing it.
+        answer: false
+        hints: ["Anyone can read and ignore robots.txt."]
+        explanation: False - robots.txt is advisory for crawlers only.
+      - id: q5
+        type: multi
+        prompt: Which remediations are appropriate? Select all that apply.
+        options: ["Remove the backup directory from the web root", "Disable the debug endpoint in production", "Rename /admin to something secret", "Block access to /.git/"]
+        answer: [0, 1, 3]
+        hints: ["Secrecy is not a control."]
+        explanation: Removing exposure and disabling debug fix the issues; renaming is obscurity, not protection.
+    related: [pentest-reporting, recon-osint]
+    references:
+      - { title: "OWASP Web Security Testing Guide", url: "https://owasp.org/www-project-web-security-testing-guide/" }

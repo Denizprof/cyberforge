@@ -1,0 +1,367 @@
+id: soc
+title: Security Operations Center Fundamentals
+order: 20
+level: intermediate
+category: Blue Team
+summary: How a SOC works - roles and tiers, alert triage, SIEM queries, metrics and escalation - ending with a full simulated shift.
+objectives:
+  - Describe SOC roles and workflow
+  - Triage alerts consistently
+  - Write basic SIEM queries
+  - Measure SOC performance
+  - Handle a realistic multi-alert shift
+quests:
+  - id: soc-roles
+    title: Inside a SOC
+    summary: Tiers, roles, tools and the alert lifecycle.
+    difficulty: beginner
+    type: lesson
+    minutes: 12
+    xp: 50
+    tags: [soc]
+    objectives:
+      - Describe tier 1-3 responsibilities
+      - Name core SOC tools
+    lesson: |
+      ## Roles
+      | Role | Focus |
+      |---|---|
+      | Tier 1 analyst | triage alerts, close false positives, escalate |
+      | Tier 2 analyst | deeper investigation, scoping, containment |
+      | Tier 3 / threat hunter | proactive hunting, complex incidents, detection engineering |
+      | SOC manager | process, staffing, metrics |
+
+      ## Tools
+      **SIEM** (collect, correlate, search logs), **SOAR** (automate playbooks), EDR, threat intel platforms, ticketing/case management.
+
+      ## Alert lifecycle
+      Alert -> triage (true/false positive, severity) -> investigate -> escalate or close with notes -> incident response if needed -> feedback to tune detections.
+    example: |
+      A tier 1 analyst sees an impossible-travel login alert, checks the user's VPN usage, finds no explanation and escalates to tier 2, who disables the session and opens an incident.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Who typically performs initial alert triage?
+        options: ["Tier 1", "Tier 3", "CISO", "Developers"]
+        answer: 0
+        hints: ["First line."]
+        explanation: Tier 1.
+      - id: q2
+        type: fill
+        prompt: "The platform that automates response playbooks is ____ (acronym)"
+        answer: [SOAR]
+        hints: ["Orchestration, Automation and Response."]
+        explanation: SOAR.
+      - id: q3
+        type: mcq
+        prompt: Proactively searching for undetected threats is called...
+        options: [Triage, Threat hunting, Patching, Auditing]
+        answer: 1
+        hints: ["Hunters."]
+        explanation: Threat hunting.
+      - id: q4
+        type: truefalse
+        prompt: Closing an alert should include notes explaining the decision.
+        answer: true
+        hints: ["Audit trail."]
+        explanation: True.
+      - id: q5
+        type: fill
+        prompt: "SIEM stands for Security Information and Event ____"
+        answer: [Management]
+        hints: ["The M in SIEM."]
+        explanation: Management.
+    related: [alert-triage]
+    references:
+      - { title: "MITRE - 11 Strategies of a World-Class SOC", url: "https://www.mitre.org/news-insights/publication/11-strategies-world-class-cybersecurity-operations-center" }
+
+  - id: alert-triage
+    title: Alert Triage
+    summary: Work a queue of five alerts - decide true or false positive, severity and next step.
+    difficulty: intermediate
+    type: investigation
+    minutes: 20
+    xp: 100
+    tags: [soc, triage, investigation]
+    prerequisites: [soc-roles]
+    artifacts:
+      - name: queue.txt
+        kind: log
+        content: |
+          A1 [medium] Impossible travel: s.patel login London 08:01, Singapore 08:20 (Singapore IP = corporate Zscaler egress)
+          A2 [high]   EDR: rundll32.exe accessed lsass.exe memory on HR-WS-12 (user t.nguyen)
+          A3 [low]    20 failed logins for svc_scanner from 10.10.0.200 (authorised vuln scanner, scan window 02:00-04:00) at 03:10
+          A4 [medium] New inbox rule for c.ortiz: forward all mail containing "invoice" to external gmail address, created from new IP
+          A5 [low]    Antivirus: EICAR test file detected on IT-LAB-03 (user it.trainer)
+    objectives:
+      - Apply a consistent triage method
+      - Distinguish true and false positives with context
+      - Prioritise by impact
+    lesson: |
+      ## Triage questions
+      1. What triggered the alert and what does the rule look for?
+      2. Is there a benign explanation? (known tools, change tickets, scanners, VPN/proxy egress)
+      3. What is the asset and user criticality?
+      4. Are there related alerts?
+      5. Decide: false positive (tune), benign true positive (expected), or true positive (escalate).
+
+      ## Priority
+      Credential theft, active compromise and data exfiltration outrank noisy low-impact events. Mailbox forwarding rules are a classic sign of business email compromise (BEC).
+    example: |
+      A3 matches the authorised scanner, inside its scan window - benign, but document it and consider suppressing for that account during the window.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which alert should be handled first? (ID)"
+        answer: [A2]
+        hints: ["Credential dumping."]
+        explanation: A2 - LSASS access suggests credential theft.
+      - id: q2
+        type: mcq
+        prompt: "A1 is most likely..."
+        options: ["True positive account takeover", "Benign: the Singapore IP is the corporate proxy egress", "Malware", "Phishing"]
+        answer: 1
+        hints: ["Read the bracket."]
+        explanation: Proxy egress explains the location.
+      - id: q3
+        type: mcq
+        prompt: "A4 is a typical indicator of..."
+        options: ["Business email compromise", "Ransomware", "DDoS", "Port scanning"]
+        answer: 0
+        hints: ["Invoice forwarding."]
+        explanation: BEC.
+      - id: q4
+        type: multi
+        prompt: Which alerts are benign (expected) activity? Select all that apply.
+        options: [A1, A2, A3, A4, A5]
+        answer: [0, 2, 4]
+        hints: ["Proxy, scanner, EICAR test file."]
+        explanation: A1, A3 and A5.
+      - id: q5
+        type: short
+        prompt: "EICAR is a harmless file used to test what kind of software?"
+        answer: [antivirus, anti-virus, av]
+        hints: ["See alert A5."]
+        explanation: Antivirus.
+    related: [windows-event-logs, soc-shift-scenario]
+    references:
+      - { title: "MITRE ATT&CK T1114.003 Email Forwarding Rule", url: "https://attack.mitre.org/techniques/T1114/003/" }
+
+  - id: siem-queries
+    title: Searching a SIEM
+    summary: Write and read queries that filter, count and group events.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 80
+    tags: [soc, siem, queries]
+    prerequisites: [log-sources]
+    artifacts:
+      - name: queries.txt
+        kind: code
+        content: |
+          # Splunk SPL
+          index=wineventlog EventCode=4625 | stats count by src_ip, user | where count > 10 | sort -count
+
+          # Microsoft Sentinel KQL
+          SigninLogs
+          | where ResultType != 0
+          | summarize failures = count() by IPAddress, bin(TimeGenerated, 5m)
+          | where failures > 10
+
+          # Elastic EQL
+          process where process.parent.name == "winword.exe" and process.name in ("powershell.exe", "cmd.exe")
+    objectives:
+      - Read SPL, KQL and EQL basics
+      - Build filter-aggregate-threshold queries
+    lesson: |
+      ## Common query pattern
+      1. **Select data** (index/table, time range)
+      2. **Filter** events (event ID, result)
+      3. **Aggregate** (count by field, time bucket)
+      4. **Threshold / sort** to surface outliers
+
+      ## Languages
+      - **SPL** (Splunk): pipes with `stats`, `where`, `sort`.
+      - **KQL** (Microsoft Sentinel / Defender): `where`, `summarize`, `bin()`.
+      - **EQL/ES|QL** (Elastic): event correlation and sequences.
+
+      Always constrain time ranges, check field names in your data, and save useful queries as detections.
+    example: |
+      The SPL query shows IP/user pairs with more than 10 failed Windows logons - brute force candidates.
+    questions:
+      - id: q1
+        type: file
+        prompt: "In the SPL query, which Windows event code is searched?"
+        answer: ["4625"]
+        hints: ["EventCode="]
+        explanation: 4625 (failed logon).
+      - id: q2
+        type: mcq
+        prompt: In KQL, which operator aggregates?
+        options: [where, summarize, project, extend]
+        answer: 1
+        hints: ["Summarize counts."]
+        explanation: summarize.
+      - id: q3
+        type: file
+        prompt: "What size time bucket does the KQL query use?"
+        answer: [5m, 5 minutes]
+        hints: ["bin(...)"]
+        explanation: 5 minutes.
+      - id: q4
+        type: mcq
+        prompt: What does the EQL query detect?
+        options: ["Failed logons", "Word spawning PowerShell or cmd", "DNS tunnelling", "USB devices"]
+        answer: 1
+        hints: ["parent winword."]
+        explanation: Office spawning shells - malicious macro behaviour.
+      - id: q5
+        type: order
+        prompt: "Order the typical query steps:"
+        items: ["Select data source and time range", "Filter events", "Aggregate", "Apply threshold and sort"]
+        hints: ["Narrow, then count."]
+        explanation: Select, filter, aggregate, threshold.
+    related: [detection-rules]
+    references:
+      - { title: "Microsoft - KQL overview", url: "https://learn.microsoft.com/en-us/kusto/query/" }
+
+  - id: soc-metrics
+    title: SOC Metrics and Escalation
+    summary: Measure what matters and escalate with clear, complete handovers.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 70
+    tags: [soc, metrics]
+    prerequisites: [soc-roles]
+    objectives:
+      - Use MTTD, MTTR and false positive rate
+      - Write a good escalation note
+    lesson: |
+      ## Metrics
+      - **MTTD** mean time to detect, **MTTA** to acknowledge, **MTTR** to respond/resolve
+      - **False positive rate** per detection - drives tuning
+      - Coverage (e.g. ATT&CK techniques detected)
+      - Analyst workload and burnout indicators
+
+      Beware vanity metrics: "alerts closed" rewards closing quickly, not correctly.
+
+      ## Escalation note
+      Include: what was observed, when, affected assets/users, evidence (queries, screenshots), what you already checked, your assessment and recommended next steps. A good note lets tier 2 continue without repeating work.
+    example: |
+      "08:42 EDR alert: rundll32 accessed LSASS on HR-WS-12 (t.nguyen). Process tree attached. No change ticket. Host isolated at 08:47 per playbook. Recommend credential reset for accounts logged on to HR-WS-12 and scoping for the same hash."
+    questions:
+      - id: q1
+        type: fill
+        prompt: "MTTR commonly stands for mean time to ____"
+        answer: [respond, resolve, recover, remediate]
+        hints: ["The R in MTTR."]
+        explanation: Respond/resolve.
+      - id: q2
+        type: mcq
+        prompt: Which is a vanity metric that can encourage bad behaviour?
+        options: ["Mean time to detect", "Number of alerts closed per analyst", "False positive rate", "ATT&CK coverage"]
+        answer: 1
+        hints: ["Speed over quality."]
+        explanation: Alerts closed per analyst.
+      - id: q3
+        type: multi
+        prompt: What belongs in an escalation note? Select all that apply.
+        options: ["Evidence and timestamps", "What you already checked", "Recommended next steps", "Unrelated personal opinions"]
+        answer: [0, 1, 2]
+        hints: ["Be useful."]
+        explanation: Evidence, checks and recommendations.
+      - id: q4
+        type: truefalse
+        prompt: A high false positive rate on a rule indicates it needs tuning.
+        answer: true
+        hints: ["Noise."]
+        explanation: True.
+      - id: q5
+        type: fill
+        prompt: "MTTA stands for mean time to ____"
+        answer: [acknowledge]
+        hints: ["Someone picks it up."]
+        explanation: Acknowledge.
+    related: [post-incident-review]
+    references:
+      - { title: "SANS SOC Survey", url: "https://www.sans.org/white-papers/" }
+
+  - id: soc-shift-scenario
+    title: A Night Shift in the SOC
+    summary: Correlate a chain of alerts into a single intrusion story and decide on escalation.
+    difficulty: advanced
+    type: investigation
+    minutes: 30
+    xp: 150
+    tags: [soc, investigation, correlation]
+    prerequisites: [alert-triage, siem-queries]
+    artifacts:
+      - name: shift-alerts.log
+        kind: log
+        content: |
+          01:12 [low]    Proxy: user d.lee downloaded invoice_221.zip from files-share.example (category: newly registered)
+          01:14 [medium] EDR: wscript.exe launched from %TEMP%\invoice_221.js on FIN-WS-03 (d.lee)
+          01:15 [medium] DNS: FIN-WS-03 queried cdn-telemetry-sync.example (first seen in org)
+          01:15 [low]    Proxy: FIN-WS-03 -> cdn-telemetry-sync.example POST every 60s
+          01:40 [high]   EDR: FIN-WS-03 ran "nltest /domain_trusts" and "net group 'Domain Admins' /domain"
+          02:05 [high]   Windows: 4624 type 3 from FIN-WS-03 to FIN-SRV-01 using CORP\svc_sql
+          02:30 [medium] FIN-SRV-01: 7-Zip created C:\ProgramData\fin.7z (2.3 GB)
+          02:41 [high]   Firewall: FIN-SRV-01 -> 198.51.100.230:443 upload 2.3 GB
+    objectives:
+      - Link alerts into one incident
+      - Map stages to ATT&CK
+      - Decide escalation and containment
+    lesson: |
+      ## Correlation
+      Individually, several of these alerts are low or medium. Together, ordered by time and linked by **host, user and destination**, they tell a story. SIEM correlation rules and analysts' manual stitching both rely on common fields.
+
+      ## Story structure
+      Initial access -> execution -> C2 -> discovery -> lateral movement -> collection -> exfiltration. Identifying the current stage tells you urgency: once exfiltration starts, minutes matter.
+
+      ## Escalate early
+      When a chain shows hands-on-keyboard activity (discovery commands, lateral movement), escalate to incident response immediately and follow the containment playbook.
+    example: |
+      The 60-second POST pattern at 01:15 is beaconing (C2). The 01:40 commands are domain discovery - a human operator is active.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which host was compromised first?"
+        answer: [FIN-WS-03]
+        hints: ["01:14"]
+        explanation: FIN-WS-03 (d.lee).
+      - id: q2
+        type: file
+        prompt: "Which domain is the C2 server?"
+        answer: [cdn-telemetry-sync.example]
+        hints: ["POST every 60s."]
+        explanation: cdn-telemetry-sync.example.
+      - id: q3
+        type: file
+        prompt: "Which account was used for lateral movement?"
+        answer: ['CORP\svc_sql', svc_sql]
+        hints: ["02:05"]
+        explanation: CORP\svc_sql.
+      - id: q4
+        type: order
+        prompt: "Order the attack stages as they appear:"
+        items: [Initial access, Execution, Command and control, Discovery, Lateral movement, Collection, Exfiltration]
+        hints: ["Follow the timestamps."]
+        explanation: The log follows the classic chain.
+      - id: q5
+        type: short
+        prompt: "How much data was exfiltrated?"
+        answer: [2.3 GB, 2.3gb, "2.3"]
+        hints: ["Last line."]
+        explanation: 2.3 GB.
+      - id: q6
+        type: multi
+        prompt: Which immediate actions are appropriate? Select all that apply.
+        options: ["Escalate to incident response", "Isolate FIN-WS-03 and FIN-SRV-01", "Disable/reset CORP\\svc_sql", "Wait for the morning shift"]
+        answer: [0, 1, 2]
+        hints: ["Exfiltration is in progress."]
+        explanation: Escalate, isolate, disable the account.
+    related: [ir-lifecycle, ti-investigation]
+    references:
+      - { title: "MITRE ATT&CK Enterprise", url: "https://attack.mitre.org/" }

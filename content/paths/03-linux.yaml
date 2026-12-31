@@ -1,0 +1,474 @@
+id: linux
+title: Linux Fundamentals
+order: 3
+level: beginner
+category: Systems
+summary: Get comfortable on the Linux command line - navigate the filesystem, read and search files, understand users and permissions - in a safe simulated terminal.
+objectives:
+  - Navigate the Linux filesystem with pwd, ls and cd
+  - Read and search files with cat, head, tail, grep and find
+  - Interpret and change file permissions
+  - Identify users, groups and running processes
+quests:
+  - id: linux-first-steps
+    title: First Steps in the Terminal
+    summary: Open your first terminal, find out where you are, list files and move between directories.
+    difficulty: beginner
+    type: lab
+    minutes: 15
+    xp: 50
+    tags: [linux, terminal, filesystem]
+    lab: linux-basics
+    objectives:
+      - Print the working directory with pwd
+      - List files, including hidden ones, with ls and ls -la
+      - Move around with cd, including absolute and relative paths
+    lesson: |
+      ## The shell
+      A **shell** reads the commands you type and runs programs. In this quest you use **forge-sh**, CyberForge's *simulated* shell: it behaves like a Linux shell for the commands listed by `help`, but it only touches a virtual machine that lives inside the app. You cannot break anything.
+
+      The **prompt** tells you who and where you are:
+      ```
+      student@forge-ws01:~$
+      ```
+      `student` is your user, `forge-ws01` the host, `~` your **home directory** (`/home/student`), and `$` means a normal (non-root) user.
+
+      ## The filesystem tree
+      Linux has a single tree that starts at `/` (the **root**). Important directories:
+      | Path | Contains |
+      |---|---|
+      | `/home` | users' home directories |
+      | `/etc` | system configuration |
+      | `/var/log` | log files |
+      | `/tmp` | temporary files, writable by everyone |
+      | `/root` | the root user's home |
+
+      ## Three essential commands
+      - `pwd` - **p**rint **w**orking **d**irectory.
+      - `ls` - list a directory. `ls -l` shows details, `ls -a` shows **hidden** files (names starting with `.`), and they combine: `ls -la`.
+      - `cd DIR` - change directory. `cd ..` goes up one level, `cd` or `cd ~` goes home, `cd /` goes to the root.
+
+      **Absolute** paths start with `/` (`/var/log`). **Relative** paths start from where you are (`notes/todo.txt`).
+    example: |
+      ```
+      student@forge-ws01:~$ pwd
+      /home/student
+      student@forge-ws01:~$ ls
+      documents/  notes/  projects/  welcome.txt
+      student@forge-ws01:~$ cd notes
+      student@forge-ws01:~/notes$ ls
+      meeting.txt  todo.txt
+      student@forge-ws01:~/notes$ cd ..
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Open the **Terminal** tab and run the command that prints your current working directory."
+        solution: pwd
+        check: { command: "^pwd$", output: /home/student }
+        hints: ["It is three letters: print working directory."]
+        explanation: "`pwd` prints the absolute path of the directory you are in. Right now that is your home, `/home/student`."
+      - id: q2
+        type: short
+        prompt: "Run `ls -la` in your home directory. What is the name of the hidden file that starts with `.secret`?"
+        answer: [.secret_note, secret_note]
+        verify: ls -la /home/student
+        hints: ["Plain `ls` hides files whose names start with a dot.", "Add the -a flag."]
+        explanation: "Files starting with `.` are hidden from plain `ls`. `ls -a` (or `-la`) shows them - here `.secret_note`."
+      - id: q3
+        type: file
+        prompt: "Read the hidden note with `cat`. What is the code word?"
+        answer: [anvil]
+        verify: cat /home/student/.secret_note
+        hints: ["cat .secret_note"]
+        explanation: "`cat .secret_note` prints the file; the code word is **anvil**. Hidden files are not protected - they are just not listed by default."
+      - id: q4
+        type: command
+        prompt: "Change into the `/var/log` directory using an **absolute** path, then press Check task while you are still there."
+        solution: cd /var/log
+        check: { command: "^cd\\s+/var/log/?$", cwd: /var/log }
+        hints: ["Absolute paths start with /.", "cd /var/log"]
+        explanation: "`cd /var/log` works from anywhere because the path starts at the root `/`."
+      - id: q5
+        type: mcq
+        prompt: You are in `/home/student/notes`. Which command takes you to `/home/student`?
+        options: ["cd /", "cd ..", "cd notes", "cd -l"]
+        answer: 1
+        hints: ["`..` always means the parent directory."]
+        explanation: "`..` is the parent directory, so `cd ..` moves from `/home/student/notes` up to `/home/student`."
+      - id: q6
+        type: mcq
+        prompt: "What does the `~` in the prompt `student@forge-ws01:~$` represent?"
+        options: ["The root directory", "The current user's home directory", "A temporary directory", "An error"]
+        answer: 1
+        hints: ["Try `cd ~` and then `pwd`."]
+        explanation: "`~` is shorthand for your home directory, `/home/student`."
+    related: [linux-reading-files, cli-pipes-redirection]
+    references:
+      - { title: "The Linux Command Line (free book)", url: "https://linuxcommand.org/tlcl.php" }
+
+  - id: linux-reading-files
+    title: Reading Files and Logs
+    summary: Use cat, head, tail and wc to inspect configuration files and logs quickly.
+    difficulty: beginner
+    type: lab
+    minutes: 15
+    xp: 50
+    tags: [linux, logs, terminal]
+    lab: linux-basics
+    prerequisites: [linux-first-steps]
+    objectives:
+      - Print whole files with cat and number lines with cat -n
+      - Show the beginning or end of a file with head and tail
+      - Count lines with wc -l
+    lesson: |
+      ## Looking inside files
+      | Command | What it does |
+      |---|---|
+      | `cat FILE` | print the whole file |
+      | `cat -n FILE` | print with line numbers |
+      | `head -n 5 FILE` | first 5 lines (default 10) |
+      | `tail -n 5 FILE` | last 5 lines (default 10) |
+      | `wc -l FILE` | count lines |
+
+      Logs grow at the bottom, so `tail` is how analysts see the most recent events. On a real system `tail -f` follows a log live; the lab's logs are static so `-f` is not supported.
+
+      ## Why this matters for security
+      - **Configuration files** in `/etc` and in application folders often contain secrets that should not be there (passwords, API keys).
+      - **Logs** in `/var/log` record what happened: logins, errors, service events. Reading them quickly is a core analyst skill.
+      - `/etc/passwd` lists accounts (not passwords - those hashes live in `/etc/shadow`, which only root can read).
+
+      Format of an `/etc/passwd` line:
+      ```
+      alice:x:1001:1001:Alice Admin,,,:/home/alice:/bin/bash
+      user :pw:UID :GID :comment      :home       :shell
+      ```
+    example: |
+      ```
+      student@forge-ws01:~$ tail -n 2 /var/log/app.log
+      2026-03-14 09:20:18 ERROR report job failed: permission denied
+      2026-03-14 09:26:53 INFO  health check ok
+      student@forge-ws01:~$ wc -l /etc/passwd
+      8 /etc/passwd
+      ```
+    questions:
+      - id: q1
+        type: file
+        prompt: "Look at `~/projects/app/config.ini`. Which database **user** does the application connect as?"
+        answer: [app_rw]
+        verify: cat /home/student/projects/app/config.ini
+        hints: ["cat projects/app/config.ini", "Look under the [database] section."]
+        explanation: "The config sets `user = app_rw`. Note the plaintext password next to it - secrets in config files are a common finding."
+      - id: q2
+        type: command
+        prompt: "Show **only the last 3 lines** of `/var/log/app.log`."
+        solution: tail -n 3 /var/log/app.log
+        check: { command: "^tail\\s+(-n\\s*3|-3)\\s+/var/log/app\\.log$", output: health check ok }
+        hints: ["tail shows the end of a file.", "Use -n 3"]
+        explanation: "`tail -n 3 /var/log/app.log` prints the last three lines - the newest events."
+      - id: q3
+        type: log
+        prompt: "What is the **first** event recorded in `/var/log/app.log`? Give the message text after the log level."
+        answer: [service started]
+        verify: head -n 1 /var/log/app.log
+        hints: ["head -n 1 /var/log/app.log"]
+        explanation: "`head -n 1` shows the first line: `INFO service started`."
+      - id: q4
+        type: short
+        prompt: "How many accounts are listed in `/etc/passwd`? (one account per line)"
+        answer: ["8"]
+        verify: wc -l /etc/passwd
+        hints: ["wc -l counts lines."]
+        explanation: "`wc -l /etc/passwd` reports 8 lines, so 8 accounts."
+      - id: q5
+        type: mcq
+        prompt: "Try `cat /etc/shadow`. Why does it fail for the student user?"
+        options: ["The file does not exist", "Its permissions only allow root to read it", "cat cannot read system files", "It is a directory"]
+        answer: 1
+        hints: ["Read the error message and try ls -l /etc/shadow."]
+        explanation: "`/etc/shadow` holds password hashes and is mode 600 owned by root, so only root can read it. This separation is why `/etc/passwd` no longer contains hashes."
+      - id: q6
+        type: short
+        prompt: "In `/etc/passwd`, what is the **login shell** of the user `backup`?"
+        answer: [/usr/sbin/nologin, nologin]
+        verify: cat /etc/passwd
+        hints: ["The shell is the last colon-separated field."]
+        explanation: "`/usr/sbin/nologin` - service accounts get a non-interactive shell so nobody can log in as them."
+    related: [linux-first-steps, linux-auth-logs]
+    references:
+      - { title: "man7.org - passwd(5)", url: "https://man7.org/linux/man-pages/man5/passwd.5.html" }
+
+  - id: linux-finding-files
+    title: Finding Files and Text
+    summary: Locate files anywhere on the system with find and search their contents with grep.
+    difficulty: beginner
+    type: lab
+    minutes: 18
+    xp: 60
+    tags: [linux, grep, find]
+    lab: linux-basics
+    prerequisites: [linux-reading-files]
+    objectives:
+      - Search file contents with grep and its common flags
+      - Find files by name and type with find
+      - Count matches to answer investigative questions
+    lesson: |
+      ## grep - search inside files
+      `grep PATTERN FILE` prints lines that match. Useful flags:
+      | Flag | Meaning |
+      |---|---|
+      | `-i` | ignore case |
+      | `-n` | show line numbers |
+      | `-c` | count matching lines |
+      | `-v` | invert: lines that do **not** match |
+      | `-r` | recurse into directories |
+      | `-o` | print only the matching part |
+
+      Patterns are regular expressions: `^` anchors the start of a line, `$` the end, `.` matches any character.
+
+      ## find - search for files
+      ```
+      find START [-name PATTERN] [-type f|d] [-user NAME]
+      ```
+      - `find / -name "*.conf"` - every file ending in `.conf`
+      - `find /srv -type f` - only regular files
+      - `find /home -user alice` - files owned by alice
+
+      Quote patterns with `*` so the shell does not expand them first. On a real system, add `2>/dev/null` to hide "Permission denied" noise; the lab prints those lines so you can see which directories are protected.
+    example: |
+      ```
+      student@forge-ws01:~$ grep -c ERROR /var/log/app.log
+      4
+      student@forge-ws01:~$ grep -n WARN /var/log/app.log
+      3:2026-03-14 08:05:13 WARN  slow query (1820 ms)
+      9:2026-03-14 08:43:10 WARN  deprecated API v1 called by 10.10.0.77
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Use grep to **count** the lines containing `ERROR` in `/var/log/app.log`."
+        solution: grep -c ERROR /var/log/app.log
+        check: { command: "^grep\\s+(-\\w*c\\w*\\s+)?.*ERROR.*app\\.log", output: "4" }
+        hints: ["grep has a flag that counts instead of printing.", "grep -c ERROR /var/log/app.log"]
+        explanation: "`grep -c ERROR /var/log/app.log` prints `4`: four error events this morning."
+      - id: q2
+        type: log
+        prompt: "Which IP address called the **deprecated API v1** according to `/var/log/app.log`?"
+        answer: [10.10.0.77]
+        verify: grep deprecated /var/log/app.log
+        hints: ["grep -i deprecated /var/log/app.log"]
+        explanation: "The WARN line names **10.10.0.77** - a client that should be migrated to the new API."
+      - id: q3
+        type: command
+        prompt: "A file called `treasure.txt` is buried somewhere under `/srv`. Use `find` to locate it."
+        solution: find /srv -name treasure.txt
+        check: { command: "^find\\s+\\S+.*-i?name\\s+['\"]?\\*?treasure", output: treasure.txt }
+        hints: ["find START -name NAME", "find /srv -name treasure.txt"]
+        explanation: "`find /srv -name treasure.txt` walks the whole tree under /srv and prints the matching path."
+      - id: q4
+        type: file
+        prompt: "Read the treasure file you found. What is the answer it contains?"
+        answer: [deep-dive, deep dive]
+        verify: cat /srv/archive/2019/old/deep/treasure.txt
+        hints: ["cat the full path that find printed."]
+        explanation: "The file says the answer is **deep-dive**."
+      - id: q5
+        type: mcq
+        prompt: Which grep flag shows lines that do **not** match the pattern?
+        options: ["-c", "-v", "-n", "-r"]
+        answer: 1
+        hints: ["Think 'in**v**ert'."]
+        explanation: "`-v` inverts the match. `grep -v INFO app.log` hides routine lines and leaves warnings and errors."
+      - id: q6
+        type: short
+        prompt: "Run `grep -r Action ~/notes`. Who is responsible for disabling the legacy FTP service?"
+        answer: [bob]
+        verify: grep -r FTP /home/student/notes
+        hints: ["-r searches every file in the directory."]
+        explanation: "The meeting notes assign the FTP shutdown to **bob**."
+    related: [cli-text-processing, linux-auth-logs]
+    references:
+      - { title: "GNU grep manual", url: "https://www.gnu.org/software/grep/manual/grep.html" }
+
+  - id: linux-permissions
+    title: File Permissions
+    summary: Read rwx permission strings, convert them to octal and fix dangerous permissions on a shared server.
+    difficulty: beginner
+    type: lab
+    minutes: 22
+    xp: 80
+    tags: [linux, permissions, hardening]
+    lab: linux-perms
+    prerequisites: [linux-finding-files]
+    objectives:
+      - Read permission strings such as -rw-r----- and drwx------
+      - Convert between symbolic and octal notation
+      - Identify world-writable and over-permissive files
+      - Fix permissions with chmod
+    lesson: |
+      ## Reading ls -l
+      ```
+      -rw-r----- 1 alice alice  22 Mar 14 09:26 plan.txt
+      ```
+      The first character is the type (`-` file, `d` directory). Then three triplets:
+      **owner** (`rw-`), **group** (`r--`), **others** (`---`).
+
+      | Letter | On a file | On a directory |
+      |---|---|---|
+      | `r` | read contents | list names |
+      | `w` | modify contents | create/delete entries |
+      | `x` | execute | enter (cd) and access entries |
+
+      ## Octal notation
+      Each triplet is a sum: **r = 4, w = 2, x = 1**.
+      - `rwx` = 7, `rw-` = 6, `r-x` = 5, `r--` = 4, `---` = 0
+      - `-rw-r-----` = **640**, `-rwxr-xr-x` = **755**, `-rw-------` = **600**
+
+      Change permissions with `chmod 600 file`. Only the file's owner (or root) may change its mode.
+
+      ## Dangerous patterns
+      - **World-writable** files (`o+w`, e.g. 666 or 777) let any user change them - including scripts that root later runs.
+      - **Private keys** readable by others (644) - SSH refuses to use a private key that is group- or world-readable.
+      - Secrets stored in shared directories.
+
+      Find world-writable files: `find / -type f -perm -002` (on a real system). The lab supports `-perm -002` too.
+    example: |
+      ```
+      student@files01:~$ ls -l id_rsa
+      -rw-r--r-- 1 student student 120 Mar 14 09:26 id_rsa
+      student@files01:~$ chmod 600 id_rsa
+      student@files01:~$ ls -l id_rsa
+      -rw------- 1 student student 120 Mar 14 09:26 id_rsa
+      ```
+    questions:
+      - id: q1
+        type: short
+        prompt: "What is the octal value of the permission string `rwxr-x---`?"
+        answer: ["750"]
+        hints: ["Score each triplet: r=4, w=2, x=1.", "rwx=7, r-x=5, ---=0"]
+        explanation: "7 (rwx) 5 (r-x) 0 (---) = **750**: owner full access, group read+execute, others nothing."
+      - id: q2
+        type: command
+        prompt: "Your SSH private key `~/id_rsa` is readable by everyone. Fix it so **only you can read and write it**."
+        solution: chmod 600 /home/student/id_rsa
+        check: { command: "^chmod\\s+0?600\\s+\\S*id_rsa$", fileMode: { path: /home/student/id_rsa, mode: "600" } }
+        hints: ["Owner rw = 6, group none = 0, others none = 0.", "chmod 600 id_rsa"]
+        explanation: "`chmod 600 id_rsa` gives the owner read/write and nobody else anything - what SSH requires for private keys."
+      - id: q3
+        type: command
+        prompt: "Find every **world-writable** regular file on the server. Search from `/` using find with `-perm -002`."
+        solution: find / -type f -perm -002
+        check: { command: "^find\\s+/\\s.*-perm\\s+-0*002", output: /srv/shared/passwords.txt }
+        hints: ["find / -type f -perm -002", "-perm -002 means 'at least the others-write bit is set'."]
+        explanation: "World-writable files can be modified by any user. Here they include a password file, a backup config and a root cleanup script."
+      - id: q4
+        type: file
+        prompt: "One world-writable file is a **script in /usr/local/bin owned by root**. What is its file name?"
+        answer: [cleanup.sh]
+        verify: ls -l /usr/local/bin
+        hints: ["ls -l /usr/local/bin"]
+        explanation: "`/usr/local/bin/cleanup.sh` is mode 777. If root runs it (for example from cron), any user can edit it to run code as root - a classic privilege escalation."
+      - id: q5
+        type: mcq
+        prompt: "Try `ls /srv/secrets`. Why is it denied even though you can see the directory in `ls -l /srv`?"
+        options: ["The directory is mode 700 and owned by root", "The directory is empty", "ls cannot list /srv", "Your terminal is read-only"]
+        answer: 0
+        hints: ["ls -l /srv shows the mode of secrets."]
+        explanation: "`drwx------ root` means only root may list or enter it. Seeing a name in the parent listing does not grant access to its contents."
+      - id: q6
+        type: truefalse
+        prompt: "A file with mode 640 owned by alice can be read by members of alice's group."
+        answer: true
+        hints: ["640: owner rw, group r, others nothing."]
+        explanation: "True. The middle digit (4 = r) applies to the file's group."
+    related: [hardening-baselines, ctf-group-vault]
+    references:
+      - { title: "man7.org - chmod(1)", url: "https://man7.org/linux/man-pages/man1/chmod.1.html" }
+
+  - id: linux-users-processes
+    title: Users, Groups and Processes
+    summary: Work out who you are, which groups grant extra power, and what is running on a machine.
+    difficulty: beginner
+    type: lab
+    minutes: 18
+    xp: 70
+    tags: [linux, users, processes]
+    lab: linux-basics
+    prerequisites: [linux-permissions]
+    objectives:
+      - Use whoami, id and /etc/group to understand identity
+      - Recognise privileged groups such as sudo and adm
+      - List running processes and spot unusual ones
+    lesson: |
+      ## Identity
+      - `whoami` prints your username.
+      - `id` prints your UID, primary group and supplementary groups. **UID 0 is root**, no matter what the account is called.
+      - `/etc/group` lists groups and their members: `sudo:x:27:alice` means alice is in the `sudo` group.
+
+      ## Privileged groups
+      | Group | Why it matters |
+      |---|---|
+      | `sudo` / `wheel` | members can run commands as root via sudo |
+      | `adm` | can read most logs in /var/log |
+      | `docker` | can start containers that mount the host filesystem - effectively root |
+
+      Auditing group membership is a fast way to find who holds administrative power.
+
+      ## Processes
+      `ps` lists running processes with their owner and command line. Analysts look for:
+      - processes running as **root** that do not need to,
+      - processes started from odd places such as `/tmp`,
+      - scripts run by user accounts at unusual times.
+    example: |
+      ```
+      student@forge-ws01:~$ id
+      uid=1000(student) gid=1000(student) groups=1000(student),1001(students)
+      student@forge-ws01:~$ grep sudo /etc/group
+      sudo:x:27:alice
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Run the command that shows your **UID and group memberships**."
+        solution: id
+        check: { command: "^id$", output: "uid=1000" }
+        hints: ["Two letters."]
+        explanation: "`id` shows uid=1000(student) and the groups the account belongs to."
+      - id: q2
+        type: short
+        prompt: "According to `/etc/group`, which user is a member of the **sudo** group?"
+        answer: [alice]
+        verify: grep sudo /etc/group
+        hints: ["grep sudo /etc/group"]
+        explanation: "Only **alice** is in `sudo`, so she is the administrator on this host."
+      - id: q3
+        type: short
+        prompt: "Run `ps`. Which user is running `/opt/tools/backup.py`?"
+        answer: [alice]
+        verify: ps
+        hints: ["Look at the USER column of the matching row."]
+        explanation: "PID 1337 is owned by **alice**."
+      - id: q4
+        type: mcq
+        prompt: Which UID always has full administrative privileges on Linux?
+        options: ["0", "1", "1000", "65534"]
+        answer: 0
+        hints: ["root's UID."]
+        explanation: "**UID 0** is root. An attacker who adds a second account with UID 0 has created a hidden root account."
+      - id: q5
+        type: multi
+        prompt: "Which group memberships effectively grant root-level power? Select all that apply."
+        options: ["sudo", "docker", "students", "adm"]
+        answer: [0, 1]
+        hints: ["adm grants log reading, which is sensitive but not root."]
+        explanation: "`sudo` (and `wheel`) allow running commands as root; `docker` lets you mount the host filesystem into a container. `adm` grants log access, `students` nothing special."
+      - id: q6
+        type: file
+        prompt: "Which account in `/etc/passwd` has the comment `reporting service`?"
+        answer: [svc_report]
+        verify: grep reporting /etc/passwd
+        hints: ["grep reporting /etc/passwd"]
+        explanation: "`svc_report` - and notice it has `/bin/bash` as its shell, which is unusual (and risky) for a service account."
+    related: [authz-models, triage-compromised-host]
+    references:
+      - { title: "man7.org - id(1)", url: "https://man7.org/linux/man-pages/man1/id.1.html" }

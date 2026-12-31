@@ -1,0 +1,388 @@
+id: fundamentals
+title: Cybersecurity Fundamentals
+order: 1
+level: beginner
+category: Foundations
+summary: The vocabulary and mental models every security role relies on - the CIA triad, risk, threat actors, security controls and how attacks unfold.
+objectives:
+  - Explain confidentiality, integrity and availability with real examples
+  - Distinguish threats, vulnerabilities and risk, and estimate risk qualitatively
+  - Recognise common threat actors and their motivations
+  - Classify security controls by type and function
+  - Describe the stages of an attack using the kill chain and MITRE ATT&CK
+quests:
+  - id: cia-triad
+    title: The CIA Triad
+    summary: Learn the three goals every security decision protects - confidentiality, integrity and availability.
+    difficulty: beginner
+    type: lesson
+    minutes: 12
+    xp: 50
+    tags: [fundamentals, cia]
+    objectives:
+      - Define confidentiality, integrity and availability
+      - Map real incidents to the property they violated
+      - Recognise controls that protect each property
+    lesson: |
+      ## Why a triad?
+      Security is not "make everything locked down". It is protecting **specific properties** of information and systems so the business can keep operating. The classic model names three:
+
+      | Property | Question it answers | Typical violation |
+      |---|---|---|
+      | **Confidentiality** | Can only authorised people *read* it? | Data breach, shoulder surfing, leaked backup |
+      | **Integrity** | Is it accurate and unmodified by unauthorised parties? | Tampered invoice, defaced website, altered logs |
+      | **Availability** | Can authorised people use it *when they need it*? | Ransomware, DDoS, failed disk with no backup |
+
+      ### Confidentiality
+      Achieved with access control, encryption (at rest and in transit), data classification and need-to-know. Encryption protects confidentiality even when the storage medium is stolen.
+
+      ### Integrity
+      Achieved with hashing and digital signatures (to *detect* change), access control and change management (to *prevent* unauthorised change), and version history or backups (to *recover*). Note that integrity is not only about attackers - a buggy script that corrupts records is an integrity failure too.
+
+      ### Availability
+      Achieved with redundancy, backups, capacity planning, patching, DDoS protection and tested recovery plans. Ransomware is mainly an availability attack, although modern "double extortion" also steals data (confidentiality).
+
+      ### Trade-offs
+      The three properties pull against each other. Encrypting a disk improves confidentiality but if the key is lost the data becomes unavailable. Requiring three approvals for every change protects integrity but slows recovery. Good security is about **balancing** the triad for the asset in question.
+
+      > Some frameworks add **authenticity** (is it really from who it claims?) and **non-repudiation** (can the sender deny sending it?). Both are closely related to integrity.
+    example: |
+      A hospital stores patient records:
+      - A nurse photographs a record and posts it online - **confidentiality** is violated.
+      - Malware changes blood-type values in the database - **integrity** is violated (and could be lethal).
+      - Ransomware encrypts the records system during a shift - **availability** is violated.
+
+      Each needs different controls: access logging and training, database integrity checks and backups, and offline backups plus a recovery plan.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: An attacker floods a company's web shop with traffic until real customers cannot load it. Which property is attacked?
+        options: [Confidentiality, Integrity, Availability, Non-repudiation]
+        answer: 2
+        hints: ["Customers cannot *use* the service. Which property is about access when needed?"]
+        explanation: A denial-of-service attack prevents legitimate use, so it targets **availability**. No data is read or modified.
+      - id: q2
+        type: mcq
+        prompt: A disgruntled employee edits payroll figures to give themselves a raise. Which property is violated first?
+        options: [Confidentiality, Integrity, Availability]
+        answer: 1
+        hints: ["The data is still readable and available - but is it still *correct*?"]
+        explanation: Unauthorised modification of data violates **integrity**.
+      - id: q3
+        type: multi
+        prompt: Which controls primarily protect **confidentiality**? Select all that apply.
+        options: ["Full-disk encryption on laptops", "Role-based access control on a file share", "Redundant power supplies", "File hash verification", "TLS on a login page"]
+        answer: [0, 1, 4]
+        hints: ["Ask of each control: does it stop someone *reading* data they should not?", "Hash verification detects changes; redundant power keeps things running."]
+        explanation: Encryption (at rest and in transit) and access control stop unauthorised reading. Redundant power supports availability; hash checks support integrity.
+      - id: q4
+        type: truefalse
+        prompt: Encrypting a database can reduce its availability if the decryption key is lost.
+        answer: true
+        hints: ["Think about what happens to encrypted data without the key."]
+        explanation: True. This is the classic trade-off - stronger confidentiality can create availability risk, which is why key management and key backups matter.
+      - id: q5
+        type: short
+        prompt: "Which security property ensures a sender cannot later deny having sent a message? (one word, hyphen allowed)"
+        answer: [non-repudiation, nonrepudiation, non repudiation]
+        hints: ["It starts with 'non-'.", "Digital signatures provide it."]
+        explanation: "**Non-repudiation** - typically provided by digital signatures, because only the holder of the private key could have produced the signature."
+    related: [threat-vuln-risk, security-controls]
+    references:
+      - { title: "NIST Glossary - Confidentiality", url: "https://csrc.nist.gov/glossary/term/confidentiality" }
+
+  - id: threat-vuln-risk
+    title: Threats, Vulnerabilities and Risk
+    summary: Separate three words people constantly mix up, and learn to reason about risk as likelihood times impact.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 50
+    tags: [fundamentals, risk]
+    objectives:
+      - Define asset, threat, vulnerability, exploit and risk
+      - Estimate risk qualitatively using likelihood and impact
+      - Choose between accepting, mitigating, transferring and avoiding risk
+    lesson: |
+      ## The core vocabulary
+      - **Asset** - anything of value: data, systems, people, reputation.
+      - **Vulnerability** - a weakness that could be exploited: an unpatched server, a weak password, an untrained employee.
+      - **Threat** - something that could exploit a vulnerability and cause harm: a ransomware gang, an insider, a flood.
+      - **Exploit** - the specific method or code that takes advantage of a vulnerability.
+      - **Risk** - the potential for loss when a threat exploits a vulnerability. A common shorthand: **risk = likelihood x impact**.
+
+      A vulnerability with no threat that can reach it is low risk; a severe threat with nothing vulnerable is low risk too. Risk exists where they meet *and* something valuable is at stake.
+
+      ## Qualitative risk matrix
+      Most organisations rate likelihood and impact on a 1-5 scale and multiply:
+
+      | | Impact 1 | Impact 3 | Impact 5 |
+      |---|---|---|---|
+      | **Likelihood 5** | 5 (medium) | 15 (high) | 25 (critical) |
+      | **Likelihood 3** | 3 (low) | 9 (medium) | 15 (high) |
+      | **Likelihood 1** | 1 (low) | 3 (low) | 5 (medium) |
+
+      ## Treating risk
+      1. **Mitigate** - reduce likelihood or impact with controls (patch, add MFA).
+      2. **Transfer** - shift the financial impact to someone else (cyber insurance, outsourcing).
+      3. **Avoid** - stop the risky activity entirely (retire the legacy app).
+      4. **Accept** - consciously live with it, documented and approved by the risk owner.
+
+      **Residual risk** is what remains after controls are applied. It never reaches zero.
+    example: |
+      An internet-facing VPN appliance has a published critical vulnerability (CVSS 9.8) and exploit code is public.
+      - Asset: remote access for 2,000 staff. Threat: ransomware operators who scan for this exact bug.
+      - Likelihood 5 (public exploit, internet-facing) x Impact 5 (domain compromise) = **25, critical**.
+      - Treatment: **mitigate** by patching tonight; if patching is impossible, **avoid** by disabling the portal until it is fixed.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: A web server is missing a security patch. In risk terms, the missing patch is a...
+        options: [Threat, Vulnerability, Risk, Exploit]
+        answer: 1
+        hints: ["Is it a weakness, or the thing that attacks the weakness?"]
+        explanation: The missing patch is a **weakness**, i.e. a vulnerability. The attacker who might use it is the threat.
+      - id: q2
+        type: fill
+        prompt: "Complete the formula used in qualitative risk analysis: risk = likelihood x ____"
+        answer: [impact, consequence, severity]
+        hints: ["How bad would it be if it happened?"]
+        explanation: Risk is commonly estimated as **likelihood x impact**.
+      - id: q3
+        type: mcq
+        prompt: A company buys cyber insurance to cover breach costs. Which risk treatment is this?
+        options: [Mitigate, Transfer, Avoid, Accept]
+        answer: 1
+        hints: ["The risk still exists - but who pays if it happens?"]
+        explanation: Insurance **transfers** the financial impact to the insurer. It does not reduce the likelihood of the breach.
+      - id: q4
+        type: short
+        prompt: "Using a 1-5 scale, an event has likelihood 3 and impact 4. What is its risk score?"
+        answer: ["12"]
+        hints: ["Multiply the two numbers."]
+        explanation: 3 x 4 = **12**, which most matrices treat as medium-high.
+      - id: q5
+        type: truefalse
+        prompt: With enough controls, residual risk can be reduced to exactly zero.
+        answer: false
+        hints: ["Can any control be perfect?"]
+        explanation: False. Controls reduce risk, but some **residual risk** always remains and must be accepted by the risk owner.
+    prerequisites: []
+    related: [cia-triad, vuln-assessment-cvss]
+    references:
+      - { title: "NIST SP 800-30 Guide for Conducting Risk Assessments", url: "https://csrc.nist.gov/publications/detail/sp/800-30/rev-1/final" }
+
+  - id: threat-actors
+    title: Threat Actors and Motivations
+    summary: Who attacks organisations, why they do it, and how capability and intent shape the defence you need.
+    difficulty: beginner
+    type: lesson
+    minutes: 12
+    xp: 50
+    tags: [fundamentals, threat-intel]
+    prerequisites: [cia-triad]
+    objectives:
+      - Describe the main categories of threat actors
+      - Relate motivation to likely targets and techniques
+      - Explain why insiders are a distinct risk
+    lesson: |
+      ## Categories of threat actors
+      | Actor | Typical motivation | Capability |
+      |---|---|---|
+      | **Cybercriminals** (e.g. ransomware groups) | Money | Medium-high, well organised, "ransomware-as-a-service" |
+      | **Nation-state / APT** | Espionage, sabotage, strategic advantage | Very high, patient, custom tooling |
+      | **Hacktivists** | Ideology, publicity | Low-medium; DDoS, defacement, leaks |
+      | **Insiders** | Money, revenge, negligence | Legitimate access already granted |
+      | **Script kiddies / opportunists** | Curiosity, bragging | Low; public tools and exploits |
+
+      **APT** stands for *advanced persistent threat*: an actor that maintains long-term, stealthy access to pursue a goal.
+
+      ## Intent x capability
+      Threat assessment considers both **intent** (do they want to target us?) and **capability** (can they?). A hospital may face low-capability opportunists daily, but also high-capability ransomware groups that specifically like targets that cannot tolerate downtime.
+
+      ## Insiders
+      Insiders are dangerous because they bypass perimeter controls. Insider risk includes **malicious** insiders (theft, sabotage) and **negligent** insiders (sending data to the wrong person, falling for phishing). Controls: least privilege, separation of duties, monitoring, and solid offboarding.
+    example: |
+      Two incidents in the same week:
+      1. A defaced homepage with a political slogan and a DDoS against the login page - consistent with **hacktivists**.
+      2. Quiet, months-long access to the engineering file server, using a custom implant and stolen VPN credentials, data trickling out at night - consistent with an **APT** pursuing espionage.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which threat actor is primarily financially motivated and commonly deploys ransomware?
+        options: [Hacktivists, Cybercriminal groups, Nation-state APTs, Script kiddies]
+        answer: 1
+        hints: ["Ransom demands are paid in..."]
+        explanation: Ransomware is overwhelmingly run by **financially motivated criminal groups**, often through ransomware-as-a-service affiliates.
+      - id: q2
+        type: fill
+        prompt: "In 'APT', the letters stand for advanced ____ threat."
+        answer: [persistent]
+        hints: ["They stay inside a network for a long time."]
+        explanation: "**Advanced Persistent Threat** - well-resourced actors that keep long-term access."
+      - id: q3
+        type: multi
+        prompt: Which are examples of **negligent** (non-malicious) insider risk? Select all that apply.
+        options: ["Emailing a customer list to the wrong recipient", "Copying source code before resigning to sell it", "Reusing a work password on a hobby forum that gets breached", "Deliberately deleting backups after being fired"]
+        answer: [0, 2]
+        hints: ["Negligent means no intent to harm."]
+        explanation: Mis-sending email and password reuse are careless, not malicious. Selling code and deleting backups are malicious insider actions.
+      - id: q4
+        type: scenario
+        prompt: "A group defaces a government website with protest slogans and leaks a staff directory 'to expose corruption'. Which actor category best fits? (one word)"
+        answer: [hacktivist, hacktivists, hacktivism]
+        hints: ["Hacking + activism."]
+        explanation: Ideological motivation with publicity-seeking actions is the signature of **hacktivists**.
+      - id: q5
+        type: truefalse
+        prompt: Threat assessment should consider an actor's intent as well as its capability.
+        answer: true
+        hints: ["A highly capable actor with no interest in you is a lower priority."]
+        explanation: True. Risk from an actor depends on both whether they want to target you and whether they can.
+    related: [ti-lifecycle, mitre-attack]
+    references:
+      - { title: "CISA - Nation-State Cyber Actors", url: "https://www.cisa.gov/topics/cyber-threats-and-advisories/nation-state-cyber-actors" }
+
+  - id: security-controls
+    title: Security Controls and Defense in Depth
+    summary: Classify controls as administrative, technical or physical and as preventive, detective or corrective - then layer them.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 60
+    tags: [fundamentals, controls]
+    prerequisites: [threat-vuln-risk]
+    objectives:
+      - Classify controls by category and by function
+      - Explain defense in depth with a layered example
+      - Recognise compensating controls
+    lesson: |
+      ## Two ways to classify a control
+      **By category (what it is):**
+      - **Administrative / managerial** - policies, training, background checks, risk assessments.
+      - **Technical / logical** - firewalls, encryption, MFA, EDR, access control lists.
+      - **Physical** - locks, badges, cameras, fences, guards.
+
+      **By function (what it does):**
+      - **Preventive** - stops an incident (MFA, firewall rule, door lock).
+      - **Detective** - discovers an incident (IDS, log monitoring, CCTV review, audits).
+      - **Corrective** - limits damage and restores (restoring from backup, patching after an exploit, reimaging).
+      - **Deterrent** - discourages attempts (warning banners, visible cameras).
+      - **Compensating** - an alternative when the primary control is not feasible (extra monitoring for a legacy system that cannot be patched).
+
+      A single control can have one category and one function, e.g. CCTV is *physical* and *detective* (and deterrent if visible).
+
+      ## Defense in depth
+      No control is perfect, so we layer them: if one fails, the next still protects the asset. A typical stack for a laptop: security awareness training -> email filtering -> patched OS -> EDR -> least-privilege user account -> disk encryption -> backups.
+    example: |
+      A factory runs a Windows XP machine that controls a production line and cannot be patched. The organisation **compensates**: the machine is placed on an isolated VLAN, only one jump host may reach it, USB ports are physically blocked and its network traffic is monitored by an IDS.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: A security awareness training programme is which category of control?
+        options: [Technical, Administrative, Physical]
+        answer: 1
+        hints: ["Is it a device, a lock, or a process involving people and policy?"]
+        explanation: Training is an **administrative** (managerial) control.
+      - id: q2
+        type: mcq
+        prompt: Which function does an intrusion detection system (IDS) primarily serve?
+        options: [Preventive, Detective, Corrective, Deterrent]
+        answer: 1
+        hints: ["Look at the word itself."]
+        explanation: An IDS **detects** suspicious activity and raises alerts; an IPS (prevention system) can also block.
+      - id: q3
+        type: multi
+        prompt: Which of these are **corrective** controls? Select all that apply.
+        options: ["Restoring files from a backup after ransomware", "A login warning banner", "Reimaging an infected workstation", "Requiring MFA at login"]
+        answer: [0, 2]
+        hints: ["Corrective controls act *after* something went wrong."]
+        explanation: Restoring and reimaging fix damage after an incident. A banner deters; MFA prevents.
+      - id: q4
+        type: order
+        prompt: "Order these defensive layers from the outermost (furthest from the data) to the innermost:"
+        items: ["Perimeter firewall", "Network segmentation", "Host-based EDR", "Application access control", "Database encryption"]
+        hints: ["Start at the internet edge and walk inward to the data itself."]
+        explanation: Defense in depth goes edge -> network -> host -> application -> data. Each layer covers failures of the previous one.
+      - id: q5
+        type: scenario
+        prompt: "A legacy system cannot be patched, so the team adds strict network isolation and extra monitoring instead. What kind of control is this? (one word)"
+        answer: [compensating, compensatory]
+        hints: ["It compensates for a control you cannot apply."]
+        explanation: An alternative control used when the primary one is infeasible is a **compensating control**.
+    related: [cia-triad, hardening-baselines]
+    references:
+      - { title: "NIST SP 800-53 Security and Privacy Controls", url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final" }
+
+  - id: attack-lifecycle
+    title: How Attacks Unfold - Kill Chain and ATT&CK
+    summary: Walk through the stages of an intrusion and learn the two models defenders use to describe them.
+    difficulty: beginner
+    type: lesson
+    minutes: 18
+    xp: 70
+    tags: [fundamentals, mitre-attack, kill-chain]
+    prerequisites: [threat-actors]
+    objectives:
+      - List the seven stages of the Lockheed Martin Cyber Kill Chain
+      - Explain how MITRE ATT&CK organises tactics and techniques
+      - Map observed attacker behaviour to a stage or tactic
+    lesson: |
+      ## The Cyber Kill Chain
+      Lockheed Martin's model describes an intrusion as seven stages. Breaking any link disrupts the attack:
+      1. **Reconnaissance** - research the target (employees on LinkedIn, exposed services).
+      2. **Weaponization** - pair an exploit with a payload (a malicious document).
+      3. **Delivery** - send it (phishing email, malicious link, USB).
+      4. **Exploitation** - trigger the vulnerability (macro runs, browser bug).
+      5. **Installation** - install persistence (backdoor, scheduled task).
+      6. **Command and Control (C2)** - malware calls home for instructions.
+      7. **Actions on Objectives** - the goal: steal data, encrypt files, sabotage.
+
+      ## MITRE ATT&CK
+      ATT&CK is a knowledge base of real-world adversary behaviour. It is organised as:
+      - **Tactics** - the *why* (the adversary's goal at that moment), e.g. *Initial Access*, *Persistence*, *Privilege Escalation*, *Credential Access*, *Lateral Movement*, *Exfiltration*, *Impact*.
+      - **Techniques / sub-techniques** - the *how*, each with an ID. Example: **T1566 Phishing**, sub-technique **T1566.001 Spearphishing Attachment**.
+      - **Procedures** - how a specific group implemented a technique.
+
+      Defenders use ATT&CK to describe detections ("we detect T1059.001 PowerShell"), find coverage gaps, and compare threat groups.
+
+      > The kill chain is linear and good for explaining an attack story. ATT&CK is a matrix that captures the many paths attackers take after initial access.
+    example: |
+      A phishing email (Delivery; ATT&CK T1566) carries a macro document (Exploitation; T1204 User Execution). The macro creates a scheduled task (Installation; T1053 Scheduled Task) that beacons over HTTPS to a C2 server (C2; T1071 Application Layer Protocol). Days later the attacker archives and uploads finance files (Actions on Objectives; T1041 Exfiltration over C2 Channel).
+    questions:
+      - id: q1
+        type: order
+        prompt: "Put these Cyber Kill Chain stages in order:"
+        items: ["Reconnaissance", "Weaponization", "Delivery", "Exploitation", "Installation", "Command and Control", "Actions on Objectives"]
+        hints: ["Research comes first, the final goal comes last.", "Malware must be installed before it can call home."]
+        explanation: Recon -> Weaponization -> Delivery -> Exploitation -> Installation -> C2 -> Actions on Objectives.
+      - id: q2
+        type: mcq
+        prompt: In MITRE ATT&CK, a **tactic** describes...
+        options: ["The specific code an attacker used", "The adversary's goal or reason for an action", "A vulnerability identifier", "A detection rule"]
+        answer: 1
+        hints: ["Tactic = why, technique = how."]
+        explanation: Tactics are the adversary's tactical goals (the "why"); techniques describe how they achieve them.
+      - id: q3
+        type: mcq
+        prompt: Malware on a laptop connects every 60 seconds to an external server to fetch instructions. Which kill chain stage is this?
+        options: [Delivery, Installation, Command and Control, Reconnaissance]
+        answer: 2
+        hints: ["It is 'calling home' for orders."]
+        explanation: Regular beaconing to receive instructions is **Command and Control (C2)**.
+      - id: q4
+        type: short
+        prompt: "What is the ATT&CK technique ID for Phishing? (format T####)"
+        answer: [T1566]
+        hints: ["It is mentioned in the lesson and the example.", "T15.."]
+        explanation: "**T1566** is Phishing; .001 is spearphishing attachment, .002 spearphishing link."
+      - id: q5
+        type: truefalse
+        prompt: Disrupting any single stage of the kill chain can stop the attack from reaching its objective.
+        answer: true
+        hints: ["Think of the 'chain' metaphor."]
+        explanation: True - that is the central idea of the model, and why defenders aim to detect and block as early as possible.
+    related: [mitre-attack, threat-actors]
+    references:
+      - { title: "MITRE ATT&CK", url: "https://attack.mitre.org/" }
+      - { title: "Lockheed Martin Cyber Kill Chain", url: "https://www.lockheedmartin.com/en-us/capabilities/cyber/cyber-kill-chain.html" }

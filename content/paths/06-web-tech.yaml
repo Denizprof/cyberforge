@@ -1,0 +1,386 @@
+id: web-tech
+title: Web Technologies
+order: 6
+level: beginner
+category: Web
+summary: The building blocks of modern web applications - architecture, HTTP messages, TLS certificates, web servers and proxies, caching and templating.
+objectives:
+  - Describe how a browser, web server, application and database cooperate
+  - Read HTTP messages and status codes
+  - Explain TLS certificates and the chain of trust
+  - Explain the role of reverse proxies, load balancers and CDNs
+  - Understand server-side templating and why context matters for output
+quests:
+  - id: web-architecture
+    title: How a Web Application Fits Together
+    summary: Follow a single page load from the browser through DNS, TLS, a reverse proxy and the application to the database and back.
+    difficulty: beginner
+    type: lesson
+    minutes: 12
+    xp: 50
+    tags: [web, architecture]
+    objectives:
+      - Name the tiers of a typical web application
+      - Explain which components see which data
+      - Identify trust boundaries in a web stack
+    lesson: |
+      ## The tiers
+      1. **Client** - the browser renders HTML, runs JavaScript and stores cookies.
+      2. **Edge** - DNS, CDN and a reverse proxy or load balancer that terminates TLS.
+      3. **Application** - code (PHP, Python, Node.js, Java...) that handles the request.
+      4. **Data** - databases, caches, object storage.
+
+      ## A page load
+      The browser resolves the name with DNS, opens a TCP connection, negotiates TLS, sends an HTTP request, and the proxy forwards it to an application server, which queries the database and renders a response.
+
+      ## Trust boundaries
+      A **trust boundary** is where data crosses from a less trusted zone into a more trusted one. The most important is between the browser and the server: everything arriving from the client (URL, headers, cookies, body) is untrusted. Another is between the application and the database: queries must be built safely.
+
+      Thinking in tiers helps you place controls: TLS at the edge, input validation and authorization in the application, least-privilege accounts at the database.
+    example: |
+      A shop runs nginx as a reverse proxy in front of three application containers and a PostgreSQL database. Only nginx is reachable from the internet; the database accepts connections only from the application subnet. If an attacker finds a bug in the app, network segmentation still stops them from reaching the database directly from outside.
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order what happens when a user opens https://shop.example for the first time:"
+        items: ["DNS lookup of shop.example", "TCP connection to port 443", "TLS handshake", "HTTP request sent", "Application queries the database"]
+        hints: ["You need an IP before you can connect, and a connection before encryption."]
+        explanation: DNS, TCP, TLS, HTTP request, then server-side work.
+      - id: q2
+        type: mcq
+        prompt: Which data should the server treat as untrusted?
+        options: ["Only form fields", "Only the URL", "Everything sent by the client, including headers and cookies", "Nothing that came over HTTPS"]
+        answer: 2
+        hints: ["HTTPS protects data in transit - not from the person sending it."]
+        explanation: All client-supplied input is attacker-controllable, encrypted or not.
+      - id: q3
+        type: fill
+        prompt: "The point where data moves from a less trusted to a more trusted zone is called a trust ____"
+        answer: [boundary]
+        hints: ["It marks a border."]
+        explanation: A **trust boundary** is where validation and authorization must happen.
+      - id: q4
+        type: truefalse
+        prompt: Databases for a public web app should normally be reachable directly from the internet.
+        answer: false
+        hints: ["Who needs to talk to the database?"]
+        explanation: False. Only the application tier should reach the database.
+      - id: q5
+        type: mcq
+        prompt: Which component commonly terminates TLS in front of application servers?
+        options: ["The database", "A reverse proxy or load balancer", "The browser", "The DNS server"]
+        answer: 1
+        hints: ["It sits at the edge."]
+        explanation: Reverse proxies and load balancers usually terminate TLS and forward requests internally.
+    related: [http-messages, owasp-top10]
+    references:
+      - { title: "MDN - How the web works", url: "https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/How_the_Web_works" }
+
+  - id: http-messages
+    title: HTTP Messages in the Lab
+    summary: Send requests to a simulated web server, read status codes and headers, and notice what servers reveal about themselves.
+    difficulty: beginner
+    type: lab
+    minutes: 18
+    xp: 60
+    tags: [web, http]
+    lab: web-lab
+    prerequisites: [web-architecture]
+    objectives:
+      - Read request lines, headers and status codes
+      - Use curl with -i and -I
+      - Spot information disclosure in headers and HTML
+    lesson: |
+      ## Messages
+      A request has a method, a path and headers; a response has a status line, headers and a body.
+
+      | Code class | Meaning |
+      |---|---|
+      | 2xx | success (200 OK) |
+      | 3xx | redirection (302 + Location) |
+      | 4xx | client error (401 not authenticated, 403 forbidden, 404 not found) |
+      | 5xx | server error |
+
+      ## curl
+      - `curl URL` prints the body
+      - `curl -i URL` adds the status line and headers
+      - `curl -I URL` sends HEAD and shows headers only
+
+      ## Information disclosure
+      Headers such as `Server` and `X-Powered-By`, and comments in HTML, often reveal versions and internal paths. Hardening removes them.
+
+      The lab host `acme.lab` is simulated and is an authorized training target.
+    example: |
+      ```
+      student@tester01:~$ curl -I http://acme.lab/admin
+      HTTP/1.1 403 Forbidden
+      ```
+    questions:
+      - id: q1
+        type: command
+        prompt: "Request http://acme.lab/ with curl including the response headers."
+        solution: curl -i http://acme.lab/
+        check: { command: "^curl\\s+.*-i.*acme\\.lab", output: "Set-Cookie" }
+        hints: ["curl -i URL"]
+        explanation: "-i shows the status line and headers before the body."
+      - id: q2
+        type: short
+        prompt: "Which PHP version does the X-Powered-By header disclose?"
+        answer: [PHP/7.2.24, php 7.2.24, 7.2.24]
+        verify: curl -i http://acme.lab/
+        hints: ["Read the headers of the previous response."]
+        explanation: The header leaks an end-of-life PHP version; removing it is an easy hardening step.
+      - id: q3
+        type: short
+        prompt: "What status code does http://acme.lab/admin return?"
+        answer: ["403"]
+        verify: curl -I http://acme.lab/admin
+        hints: ["curl -I http://acme.lab/admin"]
+        explanation: 403 Forbidden.
+      - id: q4
+        type: mcq
+        prompt: What is the difference between 401 and 403?
+        options: ["401 = not authenticated, 403 = authenticated but not permitted", "401 = server error", "They are the same", "403 = redirect"]
+        answer: 0
+        hints: ["Who are you? versus: I know you, and no."]
+        explanation: 401 means missing or bad credentials; 403 means insufficient permission.
+      - id: q5
+        type: file
+        prompt: "The homepage HTML contains a developer comment. Which path does it mention?"
+        answer: [/debug/info, debug/info]
+        verify: curl http://acme.lab/
+        hints: ["HTML comments look like <!-- ... -->"]
+        explanation: The comment leaks /debug/info - production HTML should not contain such notes.
+    related: [web-architecture, web-recon-misconfig]
+    references:
+      - { title: "MDN - HTTP response status codes", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status" }
+
+  - id: tls-certificates
+    title: TLS and Certificates
+    summary: Understand what HTTPS protects, how certificates prove identity and what browser warnings mean.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 60
+    tags: [web, tls, crypto]
+    prerequisites: [web-architecture]
+    artifacts:
+      - name: certificate.txt
+        kind: text
+        content: |
+          Subject:  CN=shop.example.com
+          SAN:      DNS:shop.example.com, DNS:www.shop.example.com
+          Issuer:   CN=Example Issuing CA R3, O=Example Trust Services
+          Valid:    2026-01-10 to 2026-04-10
+          Key:      ECDSA P-256
+          Chain:    shop.example.com -> Example Issuing CA R3 -> Example Root CA X1
+    objectives:
+      - Explain what TLS provides
+      - Read the important fields of a certificate
+      - Interpret common certificate errors
+    lesson: |
+      ## What TLS gives you
+      - **Confidentiality** - traffic is encrypted.
+      - **Integrity** - tampering is detected.
+      - **Server authentication** - the certificate proves you reached the right server.
+
+      TLS does **not** make the website itself trustworthy: phishing sites happily use valid certificates.
+
+      ## Certificates
+      A certificate binds a public key to names (the **Subject Alternative Names**, SAN). It is signed by a **Certificate Authority**. Browsers trust a set of root CAs; a site presents its certificate plus intermediates, forming a **chain of trust** to a root.
+
+      ## Common errors
+      | Warning | Meaning |
+      |---|---|
+      | name mismatch | the hostname is not in the SAN list |
+      | expired | outside the validity period |
+      | untrusted issuer | chain does not reach a trusted root (often self-signed) |
+
+      Clicking through these warnings defeats the authentication TLS provides.
+
+      Modern deployments use TLS 1.2 or 1.3 only; SSL and TLS 1.0/1.1 are deprecated.
+    example: |
+      A user visits `https://pay.shop.example.com` and sees a name-mismatch warning. The certificate only covers `shop.example.com` and `www.shop.example.com`. Either the site is misconfigured or someone is intercepting traffic - users should not continue.
+    questions:
+      - id: q1
+        type: multi
+        prompt: Which properties does TLS provide? Select all that apply.
+        options: ["Confidentiality of data in transit", "Integrity of data in transit", "Proof the website is honest", "Authentication of the server's name"]
+        answer: [0, 1, 3]
+        hints: ["Phishing sites can have valid certificates too."]
+        explanation: TLS protects the channel and authenticates the name - not the intentions of the site owner.
+      - id: q2
+        type: file
+        prompt: "In certificate.txt, which CA issued the site certificate (the CN)?"
+        answer: [Example Issuing CA R3]
+        hints: ["Look at the Issuer line."]
+        explanation: The issuer is the intermediate "Example Issuing CA R3".
+      - id: q3
+        type: truefalse
+        prompt: "The certificate in the evidence is valid for api.shop.example.com."
+        answer: false
+        hints: ["Check the SAN list."]
+        explanation: False - only shop.example.com and www.shop.example.com are listed.
+      - id: q4
+        type: mcq
+        prompt: A browser says the certificate is from an untrusted issuer. What is the most common cause?
+        options: ["The site uses HTTP/2", "The certificate is self-signed or the chain is incomplete", "The site uses ECDSA", "The cookie lacks Secure"]
+        answer: 1
+        hints: ["The chain must reach a trusted root."]
+        explanation: Self-signed certificates or missing intermediates break the chain of trust.
+      - id: q5
+        type: fill
+        prompt: "The list of hostnames a certificate covers is stored in the Subject Alternative ____ extension."
+        answer: [Name, Names]
+        hints: ["Abbreviated SAN."]
+        explanation: Subject Alternative Name (SAN).
+    related: [asymmetric-crypto, vpn-tls]
+    references:
+      - { title: "Cloudflare - What is TLS?", url: "https://www.cloudflare.com/learning/ssl/transport-layer-security-tls/" }
+
+  - id: proxies-caching
+    title: Reverse Proxies, Load Balancers and CDNs
+    summary: Learn what sits between users and applications, and how caching and forwarded headers affect security.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 60
+    tags: [web, proxy, caching]
+    prerequisites: [web-architecture]
+    objectives:
+      - Explain reverse proxies, load balancers and CDNs
+      - Understand Cache-Control and why private data must not be cached publicly
+      - Explain why X-Forwarded-For cannot be blindly trusted
+    lesson: |
+      ## Components
+      - **Reverse proxy** - receives client requests and forwards them to backends (nginx, HAProxy). Often terminates TLS and adds headers.
+      - **Load balancer** - spreads requests across many backends and removes unhealthy ones.
+      - **CDN** - a global network of caches that serves static content close to users and absorbs traffic spikes and DDoS.
+
+      ## Caching
+      `Cache-Control` tells caches what they may store:
+      | Directive | Meaning |
+      |---|---|
+      | `public, max-age=86400` | anyone may cache for a day |
+      | `private` | only the user's browser may cache |
+      | `no-store` | never store (use for sensitive pages) |
+
+      If a page with personal data is cached publicly, the next visitor may receive someone else's account page.
+
+      ## Client IP behind a proxy
+      Backends see the proxy's IP, so proxies add `X-Forwarded-For`. Clients can send that header themselves, so applications should only trust it when set by their own proxy. Otherwise IP-based rate limits and allow-lists can be fooled.
+    example: |
+      An account page returned `Cache-Control: public, max-age=600`. The CDN cached one user's page and served it to others for ten minutes. The fix was `Cache-Control: no-store` on authenticated responses and purging the cache.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which Cache-Control directive should a page showing a user's bank details use?
+        options: ["public, max-age=3600", "no-store", "immutable", "s-maxage=600"]
+        answer: 1
+        hints: ["Sensitive data should never be stored by caches."]
+        explanation: no-store prevents any cache from keeping the response.
+      - id: q2
+        type: truefalse
+        prompt: An application can always trust the X-Forwarded-For header for the client's real IP.
+        answer: false
+        hints: ["Who can set request headers?"]
+        explanation: False - clients can forge it; only trust values added by your own proxy.
+      - id: q3
+        type: mcq
+        prompt: What does a load balancer primarily do?
+        options: ["Encrypt databases", "Distribute requests across several servers", "Store user passwords", "Scan for malware"]
+        answer: 1
+        hints: ["Balance the load."]
+        explanation: It spreads traffic and routes around unhealthy servers.
+      - id: q4
+        type: fill
+        prompt: "A global network of caches serving content close to users is a content delivery ____"
+        answer: [network]
+        hints: ["CDN"]
+        explanation: Content Delivery Network.
+      - id: q5
+        type: scenario
+        prompt: "A rate limit blocks IPs after 10 failed logins, but uses whatever X-Forwarded-For value the client sends. How can an attacker keep guessing? Answer: by changing the ____ header on each request (give the header name)."
+        answer: [X-Forwarded-For, x-forwarded-for, xff]
+        hints: ["The limit is keyed on an attacker-controlled value."]
+        explanation: Rotating X-Forwarded-For makes every request look like a new IP. Trust it only from your proxy.
+    related: [web-architecture, firewalls-rules]
+    references:
+      - { title: "MDN - Cache-Control", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control" }
+
+  - id: templating-output
+    title: Templates and Output Context
+    summary: See how servers turn data into HTML and why the same value needs different encoding in different places.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [web, templating, encoding]
+    prerequisites: [http-messages]
+    artifacts:
+      - name: profile.html.tpl
+        kind: code
+        language: html
+        content: |
+          <h1>Hello {{ name }}</h1>
+          <a href="/u?id={{ id | urlencode }}">profile</a>
+          <div title="{{ bio }}">{{ bio }}</div>
+          <script>var theme = "{{ theme | raw }}";</script>
+    objectives:
+      - Explain server-side templates and auto-escaping
+      - Name the output contexts (HTML body, attribute, URL, JavaScript)
+      - Spot a template that disables escaping
+    lesson: |
+      ## Templates
+      Frameworks render HTML from templates with placeholders (`{{ name }}`). Modern engines (Jinja2, Twig, React JSX, Razor) **auto-escape** values for HTML by default, turning `<` into `&lt;`.
+
+      ## Contexts
+      The correct encoding depends on where data lands:
+      | Context | Encoding |
+      |---|---|
+      | HTML body | HTML entity encoding |
+      | HTML attribute | attribute encoding, always quote the attribute |
+      | URL parameter | percent-encoding |
+      | inside a script block | JavaScript string encoding - best avoided entirely |
+
+      ## Danger signs
+      Filters such as `raw`, `safe`, `|n` or `dangerouslySetInnerHTML` turn escaping **off**. Each use needs a strong justification, because untrusted data there can become executable markup in the browser.
+    example: |
+      In the evidence template, `name` and `bio` are auto-escaped, and `id` is URL-encoded. The `theme` value uses `raw` inside a script block - if a user controls their theme setting, they control code that runs for anyone viewing the page.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which variable in profile.html.tpl has escaping disabled?"
+        answer: [theme]
+        hints: ["Look for the raw filter."]
+        explanation: theme is output with raw inside a script block.
+      - id: q2
+        type: mcq
+        prompt: What does auto-escaping convert `<` into in an HTML context?
+        options: ["%3C", "&lt;", "\\u003c", "<<"]
+        answer: 1
+        hints: ["HTML entity."]
+        explanation: "&lt; is the HTML entity for <."
+      - id: q3
+        type: mcq
+        prompt: Which encoding belongs to a value inserted into a URL query parameter?
+        options: [HTML entities, Percent-encoding, Base64, None]
+        answer: 1
+        hints: ["%20 for spaces..."]
+        explanation: URL parameters need percent-encoding.
+      - id: q4
+        type: truefalse
+        prompt: HTML attribute values should always be quoted.
+        answer: true
+        hints: ["Unquoted attributes break on spaces."]
+        explanation: True - unquoted attributes let data escape the attribute easily.
+      - id: q5
+        type: multi
+        prompt: Which of these switch output escaping off? Select all that apply.
+        options: ["raw / safe filters", "dangerouslySetInnerHTML", "{{ value }} in Jinja2 with autoescape on", "innerHTML assignment in JavaScript"]
+        answer: [0, 1, 3]
+        hints: ["One of these is the safe default."]
+        explanation: Default {{ }} with autoescape is safe; the others insert unescaped markup.
+    related: [xss, output-encoding]
+    references:
+      - { title: "OWASP Cross Site Scripting Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html" }

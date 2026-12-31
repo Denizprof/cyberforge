@@ -1,0 +1,359 @@
+id: threat-intel
+title: Threat Intelligence Fundamentals
+order: 12
+level: intermediate
+category: Blue Team
+summary: Turn data about adversaries into decisions - the intelligence lifecycle, indicators, the Pyramid of Pain, MITRE ATT&CK and sharing standards.
+objectives:
+  - Explain the intelligence lifecycle and intelligence levels
+  - Classify indicators and rank them on the Pyramid of Pain
+  - Map behaviour to MITRE ATT&CK
+  - Use TLP and STIX/TAXII for sharing
+  - Enrich and assess indicators in an investigation
+quests:
+  - id: ti-lifecycle
+    title: The Intelligence Lifecycle
+    summary: Direction, collection, processing, analysis, dissemination and feedback - and strategic vs operational vs tactical intel.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [threat-intel]
+    prerequisites: [threat-actors]
+    objectives:
+      - List lifecycle phases
+      - Distinguish intelligence levels
+    lesson: |
+      ## Lifecycle
+      1. **Direction** - what decisions need support? (requirements)
+      2. **Collection** - gather data: logs, feeds, OSINT, reports.
+      3. **Processing** - normalise, translate, deduplicate.
+      4. **Analysis** - turn information into judgements.
+      5. **Dissemination** - deliver to the right audience in the right form.
+      6. **Feedback** - was it useful? Refine requirements.
+
+      ## Levels
+      | Level | Audience | Example |
+      |---|---|---|
+      | Strategic | executives | "Ransomware groups increasingly target our sector" |
+      | Operational | security managers | an actor's campaign and intent |
+      | Tactical | SOC, detection engineers | TTPs and indicators to block or hunt |
+
+      Data is not intelligence: a list of 10,000 IPs with no context is just data.
+    example: |
+      Leadership asks "are we likely to be hit by ransomware this year?" (direction). The team collects sector reports and incident data, analyses trends and delivers a one-page risk brief (strategic), plus detection rules for the SOC (tactical).
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order the intelligence lifecycle:"
+        items: [Direction, Collection, Processing, Analysis, Dissemination, Feedback]
+        hints: ["Requirements come first."]
+        explanation: Direction, collection, processing, analysis, dissemination, feedback.
+      - id: q2
+        type: mcq
+        prompt: A list of malicious hashes for the SOC to block is which level?
+        options: [Strategic, Operational, Tactical]
+        answer: 2
+        hints: ["Directly actionable by technical teams."]
+        explanation: Tactical.
+      - id: q3
+        type: mcq
+        prompt: A board briefing on geopolitical cyber risk is...
+        options: [Strategic, Operational, Tactical]
+        answer: 0
+        hints: ["Executives."]
+        explanation: Strategic.
+      - id: q4
+        type: truefalse
+        prompt: Raw indicator feeds without context are intelligence.
+        answer: false
+        hints: ["Data vs intelligence."]
+        explanation: False - intelligence requires analysis and relevance.
+      - id: q5
+        type: fill
+        prompt: "The first lifecycle phase, defining requirements, is called ____"
+        answer: [direction, planning, planning and direction]
+        hints: ["Also called planning."]
+        explanation: Direction.
+    related: [iocs-pyramid]
+    references:
+      - { title: "CISA - Threat intelligence", url: "https://www.cisa.gov/topics/cyber-threats-and-advisories" }
+
+  - id: iocs-pyramid
+    title: Indicators and the Pyramid of Pain
+    summary: Why blocking hashes annoys attackers less than detecting their behaviour.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [threat-intel, ioc]
+    prerequisites: [ti-lifecycle]
+    objectives:
+      - Distinguish IOCs and IOAs
+      - Rank indicator types on the Pyramid of Pain
+    lesson: |
+      ## Indicators
+      **IOCs** (indicators of compromise) are artifacts of known malicious activity: hashes, IPs, domains, URLs, file names. **IOAs** (indicators of attack) describe behaviour in progress.
+
+      ## Pyramid of Pain (David Bianco)
+      From bottom (easy for attackers to change) to top (painful):
+      1. Hash values - trivial
+      2. IP addresses - easy
+      3. Domain names - simple
+      4. Network/host artifacts - annoying
+      5. Tools - challenging
+      6. **TTPs** - tough
+
+      Detecting TTPs forces attackers to change how they operate, which is expensive. Blocking hashes is useful but short-lived.
+    example: |
+      A ransomware affiliate recompiles its loader each campaign (new hash) and rotates servers weekly (new IPs). But it always uses the same technique to dump credentials from LSASS. A behavioural detection for LSASS access keeps working across campaigns.
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order the Pyramid of Pain from easiest to hardest for an attacker to change:"
+        items: [Hash values, IP addresses, Domain names, Network/host artifacts, Tools, TTPs]
+        hints: ["TTPs are at the top."]
+        explanation: Hashes, IPs, domains, artifacts, tools, TTPs.
+      - id: q2
+        type: mcq
+        prompt: Which indicator type is easiest for attackers to change?
+        options: [TTPs, Tools, Hash values, Domain names]
+        answer: 2
+        hints: ["Change one byte."]
+        explanation: Hash values.
+      - id: q3
+        type: fill
+        prompt: "TTP stands for tactics, techniques and ____"
+        answer: [procedures]
+        hints: ["The P in TTP."]
+        explanation: Procedures.
+      - id: q4
+        type: truefalse
+        prompt: Detecting attacker behaviour (TTPs) is generally more durable than blocking IPs.
+        answer: true
+        hints: ["Top of the pyramid."]
+        explanation: True.
+      - id: q5
+        type: mcq
+        prompt: Which is an indicator of compromise?
+        options: ["A known C2 domain", "A firewall policy", "A patch schedule", "A CVSS score"]
+        answer: 0
+        hints: ["Artifact of malicious activity."]
+        explanation: A known C2 domain.
+    related: [mitre-attack]
+    references:
+      - { title: "The Pyramid of Pain", url: "https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html" }
+
+  - id: mitre-attack
+    title: Working with MITRE ATT&CK
+    summary: Map observed behaviour to tactics and techniques and use the matrix to find detection gaps.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [threat-intel, mitre-attack]
+    prerequisites: [attack-lifecycle]
+    artifacts:
+      - name: observations.txt
+        kind: text
+        content: |
+          1. Phishing email with malicious attachment opened by user
+          2. Scheduled task created named "OneDriveUpdate"
+          3. LSASS process memory accessed by rundll32.exe
+          4. RDP connection from workstation to file server using admin account
+          5. 40 GB compressed and uploaded to a cloud storage service
+    objectives:
+      - Map events to tactics and technique IDs
+      - Use ATT&CK for coverage analysis
+    lesson: |
+      ## Enterprise tactics (in typical order)
+      Reconnaissance, Resource Development, **Initial Access**, **Execution**, **Persistence**, **Privilege Escalation**, Defense Evasion, **Credential Access**, Discovery, **Lateral Movement**, Collection, Command and Control, **Exfiltration**, Impact.
+
+      ## Useful techniques
+      | ID | Technique | Tactic |
+      |---|---|---|
+      | T1566 | Phishing | Initial Access |
+      | T1053.005 | Scheduled Task | Persistence/Execution |
+      | T1003.001 | LSASS Memory | Credential Access |
+      | T1021.001 | Remote Desktop Protocol | Lateral Movement |
+      | T1567 | Exfiltration Over Web Service | Exfiltration |
+
+      ## Coverage
+      Teams colour the matrix (e.g. with ATT&CK Navigator) by which techniques they can detect, then prioritise gaps used by actors relevant to them.
+    example: |
+      Observation 3 - rundll32 reading LSASS memory - is T1003.001 under Credential Access; often seen with comsvcs.dll MiniDump.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: "Observation 4 (RDP to file server) maps to which tactic?"
+        options: [Persistence, Lateral Movement, Exfiltration, Discovery]
+        answer: 1
+        hints: ["Moving between hosts."]
+        explanation: Lateral Movement (T1021.001).
+      - id: q2
+        type: short
+        prompt: "Technique ID for LSASS Memory credential dumping?"
+        answer: [T1003.001]
+        hints: ["Table."]
+        explanation: T1003.001.
+      - id: q3
+        type: mcq
+        prompt: "Observation 2 is primarily which tactic?"
+        options: [Persistence, Impact, Reconnaissance, Collection]
+        answer: 0
+        hints: ["Survives reboot."]
+        explanation: Persistence.
+      - id: q4
+        type: short
+        prompt: "Observation 5 maps to which tactic? (one word)"
+        answer: [exfiltration]
+        hints: ["Data leaves."]
+        explanation: Exfiltration.
+      - id: q5
+        type: fill
+        prompt: "The MITRE tool for visualising coverage of the matrix is ATT&CK ____"
+        answer: [Navigator]
+        hints: ["Navigate the matrix."]
+        explanation: ATT&CK Navigator.
+    related: [attack-lifecycle, detection-rules]
+    references:
+      - { title: "MITRE ATT&CK Enterprise Matrix", url: "https://attack.mitre.org/matrices/enterprise/" }
+
+  - id: ti-sharing
+    title: Sharing Intelligence - TLP, STIX and TAXII
+    summary: Share intel responsibly with the Traffic Light Protocol and structured formats.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [threat-intel, sharing]
+    prerequisites: [ti-lifecycle]
+    objectives:
+      - Apply TLP labels
+      - Explain STIX and TAXII
+    lesson: |
+      ## Traffic Light Protocol 2.0
+      | Label | May share with |
+      |---|---|
+      | TLP:RED | named recipients only |
+      | TLP:AMBER | recipient organisation and clients on need-to-know (TLP:AMBER+STRICT: organisation only) |
+      | TLP:GREEN | the wider community, not public |
+      | TLP:CLEAR | anyone, publicly |
+
+      ## Formats and transport
+      - **STIX 2.1** - JSON format for objects like indicator, malware, threat-actor, attack-pattern and relationships between them.
+      - **TAXII** - an HTTPS protocol to exchange STIX.
+      - Platforms such as MISP and OpenCTI store and share intel; ISACs share within sectors.
+    example: |
+      A bank shares phishing domains with its financial-sector ISAC as STIX indicators labelled TLP:GREEN - members can use them broadly but should not post them publicly.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which TLP label allows public sharing?
+        options: [TLP:RED, TLP:AMBER, TLP:GREEN, TLP:CLEAR]
+        answer: 3
+        hints: ["Formerly WHITE."]
+        explanation: TLP:CLEAR.
+      - id: q2
+        type: mcq
+        prompt: Information that may only go to the named people in a meeting is labelled...
+        options: [TLP:RED, TLP:GREEN, TLP:CLEAR, TLP:AMBER]
+        answer: 0
+        hints: ["Most restrictive."]
+        explanation: TLP:RED.
+      - id: q3
+        type: fill
+        prompt: "STIX is a format; the protocol to transport it is ____"
+        answer: [TAXII]
+        hints: ["Rhymes with taxi."]
+        explanation: TAXII.
+      - id: q4
+        type: truefalse
+        prompt: STIX 2.1 uses JSON.
+        answer: true
+        hints: ["Modern STIX."]
+        explanation: True.
+      - id: q5
+        type: short
+        prompt: "Name the open-source threat intelligence sharing platform with a four-letter name."
+        answer: [MISP]
+        hints: ["In the lesson."]
+        explanation: MISP.
+    related: [ti-investigation]
+    references:
+      - { title: "FIRST - TLP", url: "https://www.first.org/tlp/" }
+
+  - id: ti-investigation
+    title: Enriching an Alert with Intelligence
+    summary: Assess indicators from a phishing alert using local enrichment data and decide what to block.
+    difficulty: advanced
+    type: investigation
+    minutes: 20
+    xp: 110
+    tags: [threat-intel, investigation]
+    prerequisites: [iocs-pyramid]
+    artifacts:
+      - name: alert.json
+        kind: text
+        content: |
+          {"alert":"Suspicious attachment executed","host":"FIN-WS-07","user":"m.khan",
+           "sha256":"4b9e0f1c7d2a8e6b3f5c9a1d0e7b2c4f6a8d9e1b3c5f7a9b2d4e6f8a1c3e5b7d",
+           "parent":"OUTLOOK.EXE","child":"wscript.exe invoice_8812.js",
+           "network":["update-cdn-check.example","198.51.100.200:443"]}
+      - name: enrichment.txt
+        kind: text
+        content: |
+          sha256 4b9e0f1c...b7d   seen in 38 sandboxes, family=GootLoader-like JS dropper, first_seen=2026-03-10
+          domain update-cdn-check.example   registered 2026-03-09, registrar privacy, hosted on 198.51.100.200
+          ip 198.51.100.200   ASN 64500 bulletproof hoster, 112 other malicious domains, TLP:GREEN feed
+          domain update.microsoft.com   legitimate, do NOT block
+    objectives:
+      - Enrich IOCs with context
+      - Prioritise blocking and hunting
+    lesson: |
+      ## Enrichment questions
+      - Has this indicator been seen before? By whom? When?
+      - How old is the domain? Newly registered domains are high-risk.
+      - What else is hosted on the IP? Shared hosting causes false positives.
+      - Which malware family, and what does it typically do next?
+
+      ## Decide
+      Block high-confidence indicators, **hunt** for them across the estate (did any other host contact them?), and craft behaviour detections (Office/Outlook spawning script hosts) that outlast the IOCs.
+    example: |
+      A domain registered one day before the email, resolving to an IP with 112 other malicious domains, contacted by a script launched from Outlook - this is high confidence malicious.
+    questions:
+      - id: q1
+        type: file
+        prompt: "Which process launched wscript.exe?"
+        answer: [OUTLOOK.EXE, outlook]
+        hints: ["parent field"]
+        explanation: Outlook - the user opened an attachment.
+      - id: q2
+        type: file
+        prompt: "How many days before first_seen was the domain registered? (number)"
+        answer: ["1"]
+        hints: ["03-09 vs 03-10"]
+        explanation: One day - very fresh infrastructure.
+      - id: q3
+        type: multi
+        prompt: Which indicators should be blocked? Select all that apply.
+        options: [update-cdn-check.example, 198.51.100.200, update.microsoft.com, the sha256 hash]
+        answer: [0, 1, 3]
+        hints: ["One is legitimate."]
+        explanation: Block the malicious domain, IP and hash; not Microsoft's update domain.
+      - id: q4
+        type: mcq
+        prompt: Which detection would survive the attacker changing all infrastructure?
+        options: ["Block the IP", "Alert when Outlook spawns wscript.exe", "Block the hash", "Block the domain"]
+        answer: 1
+        hints: ["Behaviour."]
+        explanation: Behavioural detection of the parent-child relationship.
+      - id: q5
+        type: short
+        prompt: "Which user was targeted?"
+        answer: [m.khan]
+        hints: ["alert.json"]
+        explanation: m.khan.
+    related: [phishing-analysis, alert-triage]
+    references:
+      - { title: "MITRE ATT&CK T1204.002 Malicious File", url: "https://attack.mitre.org/techniques/T1204/002/" }

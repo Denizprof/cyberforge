@@ -1,0 +1,402 @@
+id: python
+title: Python for Cybersecurity
+order: 8
+level: beginner
+category: Programming
+summary: Read and write the small Python scripts security people use every day - parsing logs, handling bytes, hashing files and talking to web APIs.
+objectives:
+  - Read Python syntax, data types and control flow
+  - Work with strings, bytes and encodings
+  - Parse log files into counts and findings
+  - Hash data with hashlib
+  - Understand safe HTTP client code
+quests:
+  - id: python-basics-security
+    title: Python Basics for Analysts
+    summary: Variables, lists, dicts, loops and functions - predicting the output of short security scripts.
+    difficulty: beginner
+    type: coding
+    minutes: 20
+    xp: 60
+    tags: [python, scripting]
+    starterCode: |
+      ports = [22, 80, 443, 3389]
+      risky = {3389: "RDP", 23: "Telnet", 445: "SMB"}
+      for p in ports:
+          if p in risky:
+              print(p, risky[p])
+      print(len(ports))
+    objectives:
+      - Read lists, dicts and loops
+      - Predict printed output
+    lesson: |
+      ## Core types
+      ```python
+      count = 3                 # int
+      host = "web01"            # str
+      ports = [22, 80, 443]     # list (ordered, mutable)
+      svc = {22: "SSH"}         # dict (key -> value)
+      ok = True                 # bool
+      ```
+      ## Control flow
+      ```python
+      for p in ports:
+          if p < 1024:
+              print("well-known", p)
+      ```
+      Indentation defines blocks. `in` tests membership in lists and dict keys. `len()` gives a length.
+
+      ## Functions
+      ```python
+      def is_private(ip):
+          return ip.startswith("10.") or ip.startswith("192.168.")
+      ```
+      The **Code** tab shows a script. If you enabled the Docker sandbox you can run it; otherwise predict the output by reading.
+    example: |
+      In the starter script, only 3389 is both in `ports` and a key of `risky`, so the loop prints `3389 RDP`, then `print(len(ports))` prints `4`.
+    questions:
+      - id: q1
+        type: predict
+        prompt: "What is the first line the starter script prints?"
+        answer: [3389 RDP]
+        hints: ["Which port appears in both the list and the dict?"]
+        explanation: Only 3389 is in both, printing "3389 RDP".
+      - id: q2
+        type: predict
+        prompt: "What is the last line printed?"
+        answer: ["4"]
+        hints: ["len of a four-item list."]
+        explanation: len(ports) is 4.
+      - id: q3
+        type: mcq
+        prompt: Which type maps keys to values?
+        options: [list, tuple, dict, str]
+        answer: 2
+        hints: ["Dictionary."]
+        explanation: dict.
+      - id: q4
+        type: predict
+        prompt: |
+          What does this print?
+          ```python
+          ips = ["10.0.0.1", "8.8.8.8", "192.168.1.5"]
+          print(sum(1 for ip in ips if ip.startswith("10.") or ip.startswith("192.168.")))
+          ```
+        answer: ["2"]
+        hints: ["Count the private addresses."]
+        explanation: 10.0.0.1 and 192.168.1.5 are private, so 2.
+      - id: q5
+        type: truefalse
+        prompt: In Python, indentation defines code blocks.
+        answer: true
+        hints: ["No braces."]
+        explanation: True.
+    related: [python-log-parsing]
+    references:
+      - { title: "The Python Tutorial", url: "https://docs.python.org/3/tutorial/" }
+
+  - id: python-strings-bytes
+    title: Strings, Bytes and Encodings
+    summary: Understand the difference between text and bytes and convert between hex, base64 and UTF-8.
+    difficulty: beginner
+    type: coding
+    minutes: 18
+    xp: 60
+    tags: [python, encoding]
+    prerequisites: [python-basics-security]
+    starterCode: |
+      import base64
+      data = "CF".encode("utf-8")
+      print(data.hex())
+      print(base64.b64encode(b"hi").decode())
+      print(bytes.fromhex("6f6b").decode())
+    objectives:
+      - Convert between str and bytes
+      - Use hex and base64 in Python
+    lesson: |
+      ## str vs bytes
+      `str` is text (Unicode). `bytes` is raw data. Convert with `.encode()` and `.decode()`:
+      ```python
+      b = "hé".encode("utf-8")   # b'h\xc3\xa9'
+      s = b.decode("utf-8")      # 'hé'
+      ```
+      ## Hex and base64
+      ```python
+      b"AB".hex()                 # '4142'
+      bytes.fromhex("4142")       # b'AB'
+      base64.b64encode(b"hi")     # b'aGk='
+      base64.b64decode("aGk=")    # b'hi'
+      ```
+      Network data, file contents and crypto outputs are bytes; logs and user input are usually text. Many bugs come from mixing them up.
+    example: |
+      "C" is 0x43 and "F" is 0x46, so `"CF".encode().hex()` is `4346`.
+    questions:
+      - id: q1
+        type: predict
+        prompt: "What is the first line printed by the starter code?"
+        answer: ["4346"]
+        hints: ["ASCII C=0x43, F=0x46."]
+        explanation: "C is 0x43 and F is 0x46, giving 4346."
+      - id: q2
+        type: predict
+        prompt: "What is the second line printed?"
+        answer: [aGk=]
+        match: exact
+        hints: ["base64 of 'hi'."]
+        explanation: aGk=
+      - id: q3
+        type: predict
+        prompt: "What is the third line printed?"
+        answer: [ok]
+        hints: ["0x6f = o, 0x6b = k"]
+        explanation: ok
+      - id: q4
+        type: mcq
+        prompt: Which method turns a str into bytes?
+        options: [".decode()", ".encode()", ".hex()", "str()"]
+        answer: 1
+        hints: ["Text -> bytes."]
+        explanation: .encode()
+      - id: q5
+        type: short
+        prompt: "How many bytes does the UTF-8 encoding of 'é' use?"
+        answer: ["2"]
+        hints: ["b'\\xc3\\xa9'"]
+        explanation: Two bytes, 0xC3 0xA9.
+    related: [encoding-vs-encryption]
+    references:
+      - { title: "Python - Unicode HOWTO", url: "https://docs.python.org/3/howto/unicode.html" }
+
+  - id: python-log-parsing
+    title: Parsing Logs with Python
+    summary: Turn an SSH auth log into a count of failed logins per IP using split, Counter and regular expressions.
+    difficulty: intermediate
+    type: coding
+    minutes: 25
+    xp: 90
+    tags: [python, logs]
+    prerequisites: [python-basics-security]
+    starterCode: |
+      import re
+      from collections import Counter
+      log = """Failed password for root from 203.0.113.45 port 41022 ssh2
+      Failed password for admin from 203.0.113.45 port 41030 ssh2
+      Accepted password for bob from 203.0.113.45 port 41044 ssh2
+      Failed password for alice from 198.51.100.7 port 52011 ssh2"""
+      pattern = re.compile(r"Failed password for (\S+) from (\S+)")
+      fails = Counter()
+      for line in log.splitlines():
+          m = pattern.search(line)
+          if m:
+              fails[m.group(2)] += 1
+      print(fails.most_common(1))
+      print(len(fails))
+    objectives:
+      - Use regular expressions with capture groups
+      - Count occurrences with collections.Counter
+    lesson: |
+      ## Regular expressions
+      `re.compile(r"Failed password for (\S+) from (\S+)")` - `\S+` matches a run of non-space characters; parentheses capture them as groups 1 and 2.
+
+      ## Counting
+      `collections.Counter` counts hashable items. `most_common(n)` returns the top n as `(item, count)` pairs.
+
+      ## Workflow
+      1. Read lines.
+      2. Match the pattern; skip lines that do not match.
+      3. Count the field you care about.
+      4. Report the top offenders.
+
+      Keep patterns anchored and specific to avoid slow or wrong matches.
+    example: |
+      The starter script counts failures per source IP: 203.0.113.45 has 2 failures and 198.51.100.7 has 1. The Accepted line does not match.
+    questions:
+      - id: q1
+        type: predict
+        prompt: "What does the first print statement output?"
+        answer: ["[('203.0.113.45', 2)]"]
+        match: exact
+        hints: ["most_common(1) returns a list with one tuple."]
+        explanation: "[('203.0.113.45', 2)]"
+      - id: q2
+        type: predict
+        prompt: "What does print(len(fails)) output?"
+        answer: ["2"]
+        hints: ["Number of distinct IPs with failures."]
+        explanation: Two distinct IPs.
+      - id: q3
+        type: mcq
+        prompt: "In the pattern, what does group(1) capture?"
+        options: ["The IP", "The username", "The port", "The whole line"]
+        answer: 1
+        hints: ["First parentheses."]
+        explanation: The username.
+      - id: q4
+        type: fill
+        prompt: "In regex, \\S matches any character that is not ____"
+        answer: [whitespace, a whitespace, space]
+        hints: ["\\s is whitespace."]
+        explanation: Non-whitespace.
+      - id: q5
+        type: truefalse
+        prompt: The Accepted password line is counted as a failure.
+        answer: false
+        hints: ["Does it match 'Failed password'?"]
+        explanation: False.
+    related: [linux-auth-logs, cli-text-processing]
+    references:
+      - { title: "Python re module", url: "https://docs.python.org/3/library/re.html" }
+
+  - id: python-hashing
+    title: Hashing Files with hashlib
+    summary: Compute and compare hashes in Python, including reading large files in chunks.
+    difficulty: intermediate
+    type: coding
+    minutes: 18
+    xp: 70
+    tags: [python, hashing]
+    prerequisites: [python-strings-bytes]
+    starterCode: |
+      import hashlib, hmac
+      print(hashlib.sha256(b"abc").hexdigest()[:8])
+      print(len(hashlib.md5(b"anything").hexdigest()))
+      print(hmac.compare_digest("a1", "a1"))
+    objectives:
+      - Use hashlib for MD5/SHA-256
+      - Hash large files in chunks
+      - Compare secrets in constant time
+    lesson: |
+      ## hashlib
+      ```python
+      hashlib.sha256(b"abc").hexdigest()
+      # 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+      ```
+      ## Large files
+      ```python
+      h = hashlib.sha256()
+      with open(path, "rb") as f:
+          for chunk in iter(lambda: f.read(65536), b""):
+              h.update(chunk)
+      print(h.hexdigest())
+      ```
+      ## Comparing secrets
+      `==` on strings can return early at the first difference, leaking timing information. Use `hmac.compare_digest(a, b)` for tokens and MACs.
+
+      Hex digest lengths: MD5 32, SHA-1 40, SHA-256 64 characters.
+    example: |
+      The starter code prints `ba7816bf`, then `32`, then `True`.
+    questions:
+      - id: q1
+        type: predict
+        prompt: "What does the first line print?"
+        answer: [ba7816bf]
+        hints: ["Shown in the lesson."]
+        explanation: The first 8 hex characters of SHA-256("abc").
+      - id: q2
+        type: predict
+        prompt: "What does the second line print?"
+        answer: ["32"]
+        hints: ["MD5 hex length."]
+        explanation: MD5 hex digests are 32 characters.
+      - id: q3
+        type: short
+        prompt: "How many hex characters is a SHA-256 digest?"
+        answer: ["64"]
+        hints: ["256 bits / 4 bits per hex char."]
+        explanation: "64 characters."
+      - id: q4
+        type: mcq
+        prompt: Why read files in chunks when hashing?
+        options: ["It is faster to type", "To avoid loading huge files into memory", "SHA-256 requires it", "It changes the hash"]
+        answer: 1
+        hints: ["Think about a 20 GB disk image."]
+        explanation: Chunking keeps memory use constant; the digest is identical.
+      - id: q5
+        type: fill
+        prompt: "Use hmac.compare_____ to compare secrets in constant time"
+        answer: [digest, _digest]
+        hints: ["compare_..."]
+        explanation: hmac.compare_digest.
+    related: [hashing-integrity, hashing-evidence]
+    references:
+      - { title: "Python hashlib", url: "https://docs.python.org/3/library/hashlib.html" }
+
+  - id: python-http-clients
+    title: Safe HTTP Client Code
+    summary: Read Python code that calls web APIs and spot timeouts, TLS verification and secret-handling mistakes.
+    difficulty: intermediate
+    type: coding
+    minutes: 18
+    xp: 80
+    tags: [python, http, secure-coding]
+    prerequisites: [python-basics-security]
+    starterCode: |
+      import os, json, urllib.request
+      token = os.environ.get("API_TOKEN", "")
+      req = urllib.request.Request("https://api.example.com/v1/status",
+                                   headers={"Authorization": "Bearer " + token})
+      with urllib.request.urlopen(req, timeout=5) as r:
+          print(json.loads(r.read())["status"])
+    artifacts:
+      - name: bad_client.py
+        kind: code
+        language: python
+        content: |
+          import requests
+          API_KEY = "sk_live_51HxQ..."          # hardcoded secret
+          r = requests.get("https://api.example.com/v1/users",
+                           headers={"X-Key": API_KEY},
+                           verify=False)          # TLS verification disabled
+          print(r.json())
+    objectives:
+      - Recognise disabled TLS verification
+      - Keep secrets out of source code
+      - Always set timeouts
+    lesson: |
+      ## Checklist for HTTP clients
+      - **Verify TLS** - never `verify=False`; it allows interception.
+      - **Timeouts** - without one, a slow server can hang your tool forever.
+      - **Secrets from the environment or a vault**, not in source code where they end up in git history.
+      - **Validate responses** - check status codes before trusting the body.
+      - Do not log tokens.
+
+      The Code tab shows a better client using `urllib` with a timeout and a token from the environment. The Evidence tab shows a bad one.
+    example: |
+      bad_client.py hardcodes a live key and disables certificate checks - two findings any code review should flag.
+    questions:
+      - id: q1
+        type: file
+        prompt: "In bad_client.py, which parameter disables TLS certificate verification? (write it as it appears)"
+        answer: [verify=False]
+        match: normalized
+        hints: ["Look at the requests.get call."]
+        explanation: verify=False turns off certificate validation.
+      - id: q2
+        type: mcq
+        prompt: Where should the API key come from instead?
+        options: ["A comment", "An environment variable or secrets manager", "The URL query string", "A public config file"]
+        answer: 1
+        hints: ["The starter code shows one way."]
+        explanation: Environment variables or a secrets manager.
+      - id: q3
+        type: predict
+        prompt: "In the starter code, what timeout in seconds is used?"
+        answer: ["5"]
+        hints: ["urlopen(..., timeout=?)"]
+        explanation: 5 seconds.
+      - id: q4
+        type: truefalse
+        prompt: A secret removed from the latest commit is safe if it was committed earlier.
+        answer: false
+        hints: ["Git keeps history."]
+        explanation: False - it remains in history and must be rotated.
+      - id: q5
+        type: mcq
+        prompt: What is the risk of having no timeout on network calls?
+        options: ["Wrong results", "The program can hang indefinitely", "Data is sent unencrypted", "It leaks the token"]
+        answer: 1
+        hints: ["Slow servers."]
+        explanation: Calls may block forever.
+    related: [secrets-management]
+    references:
+      - { title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html" }

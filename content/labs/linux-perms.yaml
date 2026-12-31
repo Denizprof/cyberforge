@@ -1,0 +1,58 @@
+id: linux-perms
+title: Permissions Workshop
+description: A shared server where file permissions are misconfigured. Inspect modes, find risky files and fix them.
+hostname: files01
+user: student
+groups: [devs]
+home: /home/student
+motd: "Permissions lab: use ls -l to read modes and chmod with octal numbers to change them."
+dirs:
+  - { path: /root, mode: "700", owner: root }
+  - { path: /srv/secrets, mode: "700", owner: root }
+  - { path: /srv/shared, mode: "777", owner: root }
+  - { path: /home/alice, mode: "750", owner: alice }
+files:
+  /home/student/deploy.sh:
+    content: |
+      #!/bin/bash
+      echo "deploying build 42"
+    mode: "644"
+  /home/student/id_rsa:
+    content: |
+      -----BEGIN OPENSSH PRIVATE KEY-----
+      (lab placeholder key material - not a real key)
+      -----END OPENSSH PRIVATE KEY-----
+    mode: "644"
+  /home/student/id_rsa.pub: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIlabplaceholder student@files01\n"
+  /home/student/notes.txt:
+    content: "Remember: private keys must only be readable by their owner.\n"
+    mode: "644"
+  /srv/shared/passwords.txt:
+    content: "wiki admin: Winter2025!\n"
+    mode: "666"
+    owner: bob
+  /srv/shared/handbook.pdf.txt:
+    content: "Employee handbook (text export)\n"
+    mode: "644"
+    owner: root
+  /srv/secrets/db.key:
+    content: "lab-db-master-key\n"
+    mode: "600"
+    owner: root
+  /home/alice/plan.txt:
+    content: "Alice's private plan.\n"
+    mode: "640"
+    owner: alice
+  /etc/backup.conf:
+    content: "target=/srv/backup\nretention=14\n"
+    mode: "666"
+    owner: root
+  /etc/passwd: |
+    root:x:0:0:root:/root:/bin/bash
+    student:x:1000:1000::/home/student:/bin/bash
+    alice:x:1001:1001::/home/alice:/bin/bash
+    bob:x:1002:1002::/home/bob:/bin/bash
+  /usr/local/bin/cleanup.sh:
+    content: "#!/bin/bash\nrm -rf /tmp/cache/*\n"
+    mode: "777"
+    owner: root

@@ -1,0 +1,340 @@
+id: crypto
+title: Cryptography Fundamentals
+order: 9
+level: beginner
+category: Cryptography
+summary: Encoding versus encryption, symmetric and asymmetric cryptography, hashing and secure password storage - the concepts behind TLS, signatures and authentication.
+objectives:
+  - Distinguish encoding, encryption and hashing
+  - Explain symmetric ciphers and modes at a high level
+  - Explain public-key cryptography, key exchange and signatures
+  - Choose appropriate hash functions
+  - Store passwords correctly
+quests:
+  - id: encoding-vs-encryption
+    title: Encoding, Encryption and Hashing
+    summary: Three things people constantly confuse - and which one to use when.
+    difficulty: beginner
+    type: lesson
+    minutes: 12
+    xp: 50
+    tags: [crypto, encoding]
+    objectives:
+      - Define encoding, encryption and hashing
+      - Choose the right one for a task
+    lesson: |
+      | | Purpose | Key? | Reversible? | Examples |
+      |---|---|---|---|---|
+      | **Encoding** | represent data for transport | no | yes, by anyone | base64, hex, URL encoding |
+      | **Encryption** | confidentiality | yes | yes, with the key | AES, ChaCha20, RSA |
+      | **Hashing** | fingerprint / integrity | no | no (one-way) | SHA-256, SHA-3 |
+
+      - Want to hide data from others? **Encrypt**.
+      - Want to check data was not changed? **Hash** (or a MAC/signature if attackers can also change the hash).
+      - Want to send binary data through a text channel? **Encode**.
+
+      A common mistake is "protecting" credentials by base64-encoding them - HTTP Basic auth does exactly this, which is why it must run over TLS.
+    example: |
+      `YWRtaW46aHVudGVyMg==` in an Authorization header decodes instantly to `admin:hunter2`. It was never secret - only TLS protects it in transit.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Base64 is an example of...
+        options: [Encryption, Hashing, Encoding, Signing]
+        answer: 2
+        hints: ["No key involved, fully reversible."]
+        explanation: Encoding.
+      - id: q2
+        type: mcq
+        prompt: Which is one-way by design?
+        options: [AES, Base64, SHA-256, ROT13]
+        answer: 2
+        hints: ["Fingerprint."]
+        explanation: SHA-256 is a hash.
+      - id: q3
+        type: short
+        prompt: "Decode the base64 string YWRtaW46aHVudGVyMg== (it is in the example)."
+        answer: ["admin:hunter2"]
+        hints: ["The example shows it."]
+        explanation: admin:hunter2.
+      - id: q4
+        type: truefalse
+        prompt: Encryption requires a key to reverse.
+        answer: true
+        hints: ["That is the point."]
+        explanation: True.
+      - id: q5
+        type: mcq
+        prompt: You need to verify a downloaded ISO has not been corrupted. Which do you use?
+        options: [Encoding, A hash comparison, Symmetric encryption, Compression]
+        answer: 1
+        hints: ["Compare fingerprints."]
+        explanation: Compare the published hash with the computed one.
+    related: [cli-encoding-tools, hashing-integrity]
+    references:
+      - { title: "Cloudflare - What is encryption?", url: "https://www.cloudflare.com/learning/ssl/what-is-encryption/" }
+
+  - id: symmetric-crypto
+    title: Symmetric Encryption
+    summary: One shared key - how AES works at a high level, why modes matter and why ECB leaks patterns.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 60
+    tags: [crypto, aes]
+    prerequisites: [encoding-vs-encryption]
+    objectives:
+      - Explain symmetric encryption
+      - Name AES key sizes
+      - Explain why ECB is unsafe and AEAD modes are preferred
+    lesson: |
+      ## One key
+      Symmetric ciphers use the **same key** to encrypt and decrypt. They are fast and used for bulk data.
+
+      **AES** is the standard block cipher: 128-bit blocks, keys of **128, 192 or 256 bits**.
+
+      ## Modes
+      A block cipher needs a mode to encrypt more than one block:
+      - **ECB** encrypts each block independently - identical plaintext blocks give identical ciphertext, leaking patterns. Never use it.
+      - **CBC** chains blocks with an IV; needs separate integrity protection.
+      - **GCM** (and ChaCha20-Poly1305) are **AEAD** modes: they provide confidentiality *and* integrity. Prefer them.
+
+      Nonces/IVs must never repeat with the same key in GCM.
+
+      ## The key distribution problem
+      Both parties need the key. Getting it to them safely is solved with asymmetric cryptography (next quest).
+    example: |
+      Full-disk encryption (BitLocker, LUKS) uses AES. TLS 1.3 uses AES-GCM or ChaCha20-Poly1305 for the data once the handshake has agreed a key.
+    questions:
+      - id: q1
+        type: multi
+        prompt: Which are valid AES key sizes? Select all that apply.
+        options: ["128 bits", "192 bits", "256 bits", "512 bits"]
+        answer: [0, 1, 2]
+        hints: ["Three sizes."]
+        explanation: 128, 192 and 256.
+      - id: q2
+        type: mcq
+        prompt: Why is ECB mode insecure?
+        options: ["It is slow", "Identical plaintext blocks produce identical ciphertext blocks", "It needs a huge key", "It cannot decrypt"]
+        answer: 1
+        hints: ["The famous ECB penguin image."]
+        explanation: Patterns survive encryption.
+      - id: q3
+        type: fill
+        prompt: "Modes that provide both confidentiality and integrity are called ____ (acronym)"
+        answer: [AEAD]
+        hints: ["Authenticated Encryption with Associated Data."]
+        explanation: AEAD.
+      - id: q4
+        type: truefalse
+        prompt: Symmetric encryption uses the same key to encrypt and decrypt.
+        answer: true
+        hints: ["Symmetric."]
+        explanation: True.
+      - id: q5
+        type: mcq
+        prompt: What must never happen with AES-GCM?
+        options: ["Using 256-bit keys", "Reusing a nonce with the same key", "Encrypting files", "Using TLS"]
+        answer: 1
+        hints: ["Nonce = number used once."]
+        explanation: Nonce reuse breaks GCM's security.
+    related: [asymmetric-crypto]
+    references:
+      - { title: "NIST - AES", url: "https://csrc.nist.gov/projects/block-cipher-techniques" }
+
+  - id: asymmetric-crypto
+    title: Public-Key Cryptography and Signatures
+    summary: Key pairs, key exchange and digital signatures - how strangers establish trust.
+    difficulty: intermediate
+    type: lesson
+    minutes: 18
+    xp: 80
+    tags: [crypto, pki, signatures]
+    prerequisites: [symmetric-crypto]
+    objectives:
+      - Explain public and private keys
+      - Explain which key encrypts and which signs
+      - Describe hybrid encryption and key exchange
+    lesson: |
+      ## Key pairs
+      Each party has a **public key** (shared freely) and a **private key** (kept secret).
+      - **Encrypt to someone**: use *their* public key; only their private key decrypts.
+      - **Sign**: use *your* private key; anyone verifies with your public key. Signatures give integrity, authenticity and non-repudiation.
+
+      Algorithms: RSA (2048+ bits), elliptic curve (ECDSA, Ed25519), and key exchange with (EC)DH.
+
+      ## Hybrid encryption
+      Asymmetric operations are slow, so protocols use them to agree a **symmetric session key** (Diffie-Hellman key exchange), then AES/ChaCha20 for data. TLS 1.3 uses ephemeral ECDHE, giving **forward secrecy**: stealing the server's private key later does not decrypt old sessions.
+
+      ## Trust
+      How do you know a public key belongs to who you think? Certificates signed by CAs (PKI), or pinned/known keys (SSH known_hosts).
+    example: |
+      A software vendor signs releases with its private key. Your package manager verifies the signature with the vendor's public key; a tampered package fails verification.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: To send Alice a confidential message, you encrypt with...
+        options: ["Your private key", "Your public key", "Alice's public key", "Alice's private key"]
+        answer: 2
+        hints: ["Only Alice should be able to decrypt."]
+        explanation: Alice's public key.
+      - id: q2
+        type: mcq
+        prompt: A digital signature is created with...
+        options: ["The signer's private key", "The signer's public key", "A shared password", "A hash only"]
+        answer: 0
+        hints: ["Only the signer may produce it."]
+        explanation: The signer's private key.
+      - id: q3
+        type: fill
+        prompt: "The property that compromising a long-term key later does not expose past sessions is forward ____"
+        answer: [secrecy]
+        hints: ["Also called perfect forward secrecy."]
+        explanation: Forward secrecy.
+      - id: q4
+        type: truefalse
+        prompt: TLS encrypts bulk data with RSA.
+        answer: false
+        hints: ["Asymmetric crypto is slow."]
+        explanation: False - bulk data uses symmetric ciphers.
+      - id: q5
+        type: multi
+        prompt: What does a valid signature prove? Select all that apply.
+        options: ["The data was not modified", "It was signed by the holder of the private key", "The data is confidential", "The signer cannot plausibly deny signing"]
+        answer: [0, 1, 3]
+        hints: ["Signatures do not encrypt."]
+        explanation: Integrity, authenticity, non-repudiation - not confidentiality.
+    related: [tls-certificates]
+    references:
+      - { title: "Cloudflare - Public key cryptography", url: "https://www.cloudflare.com/learning/ssl/how-does-public-key-encryption-work/" }
+
+  - id: hashing-integrity
+    title: Hashes, MACs and Integrity
+    summary: Properties of cryptographic hashes, why MD5 is broken and when you need an HMAC instead of a plain hash.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [crypto, hashing]
+    prerequisites: [encoding-vs-encryption]
+    objectives:
+      - List the properties of a cryptographic hash
+      - Explain collision attacks
+      - Explain HMAC
+    lesson: |
+      ## Properties
+      - **Pre-image resistance** - given a hash, you cannot find an input.
+      - **Second pre-image resistance** - given an input, you cannot find another with the same hash.
+      - **Collision resistance** - you cannot find any two inputs with the same hash.
+      - **Avalanche** - a tiny change flips about half the output bits.
+
+      MD5 and SHA-1 have practical **collision** attacks, so they must not be used for signatures or certificates. SHA-256/SHA-3 are current choices.
+
+      ## Hash vs HMAC
+      A plain hash proves integrity only if the attacker cannot replace the hash too. An **HMAC** mixes in a secret key: only key holders can produce a valid tag, giving integrity **and** authenticity. Webhooks and API request signing use HMACs.
+    example: |
+      A webhook receiver computes HMAC-SHA256(secret, body) and compares it with the X-Signature header using a constant-time comparison. A forged request without the secret fails.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Finding any two different inputs with the same hash breaks which property?
+        options: [Pre-image resistance, Collision resistance, Avalanche, Determinism]
+        answer: 1
+        hints: ["Two inputs, one output."]
+        explanation: Collision resistance.
+      - id: q2
+        type: multi
+        prompt: Which hash functions should not be used for new signatures? Select all that apply.
+        options: [MD5, SHA-1, SHA-256, SHA3-256]
+        answer: [0, 1]
+        hints: ["Two have practical collisions."]
+        explanation: MD5 and SHA-1.
+      - id: q3
+        type: fill
+        prompt: "A keyed hash used to authenticate messages is called an ____ (acronym)"
+        answer: [HMAC, MAC]
+        hints: ["Hash-based Message Authentication Code."]
+        explanation: HMAC.
+      - id: q4
+        type: truefalse
+        prompt: Changing one character of the input changes a SHA-256 hash only slightly.
+        answer: false
+        hints: ["Avalanche effect."]
+        explanation: False - about half the bits change.
+      - id: q5
+        type: mcq
+        prompt: Why is a plain SHA-256 of a message not enough to stop tampering in transit?
+        options: ["SHA-256 is broken", "The attacker can modify the message and recompute the hash", "Hashes are reversible", "It is too long"]
+        answer: 1
+        hints: ["No secret is involved."]
+        explanation: Without a key, anyone can recompute the hash.
+    related: [python-hashing, password-storage]
+    references:
+      - { title: "RFC 2104 - HMAC", url: "https://www.rfc-editor.org/rfc/rfc2104" }
+
+  - id: password-storage
+    title: Storing Passwords Correctly
+    summary: Salts, slow hashes and why fast hashes are the wrong tool for passwords.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 80
+    tags: [crypto, passwords, authentication]
+    prerequisites: [hashing-integrity]
+    objectives:
+      - Explain salts and why they defeat precomputed tables
+      - Choose an adaptive password hashing algorithm
+      - Explain peppering and work factors
+    lesson: |
+      ## Never store passwords reversibly
+      Store a **password hash**, never the password or an encrypted copy.
+
+      ## Fast hashes are wrong for passwords
+      GPUs compute billions of SHA-256 hashes per second, so leaked fast hashes of common passwords are cracked quickly.
+
+      ## Use slow, salted, adaptive algorithms
+      - **Argon2id** (preferred), **scrypt**, **bcrypt**, or PBKDF2 with a high iteration count.
+      - A unique random **salt** per password means identical passwords produce different hashes and precomputed (rainbow) tables are useless.
+      - A **work factor** (cost) can be increased as hardware gets faster.
+      - Optional **pepper**: a secret added from outside the database.
+
+      Example bcrypt hash: `$2b$12$...` - `2b` the variant, `12` the cost.
+    example: |
+      A breached site stored unsalted MD5. Common passwords like `5f4dcc3b5aa765d61d8327deb882cf99` ("password") were looked up instantly in public tables. With Argon2id and per-user salts, each guess would cost an attacker real time per account.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which is the best choice for storing passwords today?
+        options: [SHA-256, MD5, Argon2id, AES-256]
+        answer: 2
+        hints: ["Slow, memory-hard, salted."]
+        explanation: Argon2id.
+      - id: q2
+        type: mcq
+        prompt: What does a unique salt per password prevent?
+        options: ["Brute force entirely", "Use of precomputed rainbow tables and spotting identical passwords", "Phishing", "Weak passwords"]
+        answer: 1
+        hints: ["Same password, different hash."]
+        explanation: Salts defeat precomputation and hide duplicates.
+      - id: q3
+        type: short
+        prompt: "In the bcrypt hash $2b$12$..., what is the cost factor?"
+        answer: ["12"]
+        hints: ["The number after the variant."]
+        explanation: 12 (2^12 rounds).
+      - id: q4
+        type: truefalse
+        prompt: Encrypting passwords with AES is better than hashing them.
+        answer: false
+        hints: ["Anyone with the key gets every password."]
+        explanation: False - passwords should not be recoverable.
+      - id: q5
+        type: fill
+        prompt: "A secret value added to passwords and stored outside the database is called a ____"
+        answer: [pepper]
+        hints: ["Salt's companion."]
+        explanation: Pepper.
+    related: [passwords-mfa, ctf-hash-crack]
+    references:
+      - { title: "OWASP Password Storage Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html" }

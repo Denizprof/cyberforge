@@ -1,0 +1,447 @@
+id: networking
+title: Computer Networking
+order: 2
+level: beginner
+category: Networking
+summary: How data actually moves between machines - layers, addressing, ports, DNS and the TCP handshake - explored with a simulated branch network.
+objectives:
+  - Explain the OSI and TCP/IP models and place protocols on them
+  - Read IPv4 addresses, CIDR prefixes and subnet sizes
+  - Associate common services with their default ports
+  - Resolve names with DNS and test reachability
+  - Recognise the TCP three-way handshake in a packet capture
+quests:
+  - id: osi-tcpip
+    title: Network Models - OSI and TCP/IP
+    summary: Learn the layered models engineers and attackers use to talk about where a problem or attack lives.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 50
+    tags: [networking, osi]
+    objectives:
+      - Name the seven OSI layers in order
+      - Map OSI layers to the four-layer TCP/IP model
+      - Place common protocols and attacks at the right layer
+    lesson: |
+      ## Why layers?
+      Each layer solves one problem and relies on the layer below. This lets an application send a web request without caring whether the bits travel over Wi-Fi or fibre.
+
+      | # | OSI layer | Unit | Examples | TCP/IP layer |
+      |---|---|---|---|---|
+      | 7 | Application | data | HTTP, DNS, SMTP, SSH | Application |
+      | 6 | Presentation | data | TLS encryption, encoding | Application |
+      | 5 | Session | data | session setup/teardown | Application |
+      | 4 | Transport | segment / datagram | TCP, UDP | Transport |
+      | 3 | Network | packet | IP, ICMP | Internet |
+      | 2 | Data link | frame | Ethernet, Wi-Fi, ARP, MAC addresses | Link |
+      | 1 | Physical | bits | cables, radio | Link |
+
+      A mnemonic from layer 1 upward: **P**lease **D**o **N**ot **T**hrow **S**ausage **P**izza **A**way.
+
+      ## Encapsulation
+      Going down the stack, each layer wraps the data with its own header: HTTP data -> TCP segment (ports) -> IP packet (IP addresses) -> Ethernet frame (MAC addresses). The receiver unwraps in reverse.
+
+      ## Attacks by layer
+      - Layer 2: ARP spoofing, MAC flooding.
+      - Layer 3: IP spoofing, ICMP floods.
+      - Layer 4: SYN floods, port scanning.
+      - Layer 7: SQL injection, phishing pages, HTTP floods.
+
+      Knowing the layer tells you which controls apply: a layer 3/4 firewall cannot see a SQL injection inside an HTTPS request, but a web application firewall (layer 7) can.
+    example: |
+      You browse to `http://intranet`. The browser builds an HTTP GET (L7), the OS adds a TCP header with destination port 80 (L4), an IP header with the server's address (L3), and an Ethernet header with the gateway's MAC address (L2) before the bits leave the network card (L1).
+    questions:
+      - id: q1
+        type: order
+        prompt: "Order the OSI layers from layer 1 (bottom) to layer 7 (top):"
+        items: [Physical, Data link, Network, Transport, Session, Presentation, Application]
+        hints: ["Please Do Not Throw Sausage Pizza Away."]
+        explanation: Physical, Data link, Network, Transport, Session, Presentation, Application.
+      - id: q2
+        type: mcq
+        prompt: At which OSI layer do IP addresses operate?
+        options: ["Layer 2 - Data link", "Layer 3 - Network", "Layer 4 - Transport", "Layer 7 - Application"]
+        answer: 1
+        hints: ["Routers forward packets based on this address."]
+        explanation: IP is the **Network layer (3)** protocol; routers use IP addresses to forward packets.
+      - id: q3
+        type: mcq
+        prompt: ARP spoofing attacks which layer?
+        options: ["Layer 2 - Data link", "Layer 3 - Network", "Layer 5 - Session", "Layer 7 - Application"]
+        answer: 0
+        hints: ["ARP maps IP addresses to MAC addresses."]
+        explanation: ARP resolves IPs to **MAC addresses**, which belong to the data link layer (2).
+      - id: q4
+        type: fill
+        prompt: "TCP and UDP are protocols of the ____ layer."
+        answer: [transport, layer 4, "4"]
+        hints: ["They carry port numbers."]
+        explanation: TCP and UDP live at the **transport layer** (OSI 4).
+      - id: q5
+        type: truefalse
+        prompt: A traditional layer 3/4 firewall can inspect the contents of an encrypted HTTPS request for SQL injection.
+        answer: false
+        hints: ["What does a packet filter look at? Can it see inside TLS?"]
+        explanation: False. Packet filters see addresses and ports. Inspecting request content needs a layer 7 device that terminates TLS, such as a WAF or reverse proxy.
+    related: [ip-addressing, ports-protocols]
+    references:
+      - { title: "Cloudflare - What is the OSI model?", url: "https://www.cloudflare.com/learning/ddos/glossary/open-systems-interconnection-model-osi/" }
+
+  - id: ip-addressing
+    title: IP Addresses and Subnets
+    summary: Read IPv4 addresses and CIDR notation, calculate subnet sizes and recognise private address ranges.
+    difficulty: beginner
+    type: lesson
+    minutes: 20
+    xp: 60
+    tags: [networking, ip, subnetting]
+    prerequisites: [osi-tcpip]
+    objectives:
+      - Explain the structure of an IPv4 address
+      - Calculate the number of hosts in a CIDR subnet
+      - Identify private (RFC 1918) and special address ranges
+    lesson: |
+      ## IPv4
+      An IPv4 address is 32 bits written as four octets: `10.10.0.5`. Each octet is 0-255.
+
+      ## CIDR notation
+      `10.10.0.0/24` means the first **24 bits** are the network part and the remaining **8 bits** identify hosts.
+      - Addresses in the block: 2^(32 - prefix). A /24 has 2^8 = **256** addresses.
+      - Usable hosts: subtract 2 (the network address and the broadcast address): /24 -> **254** hosts.
+
+      | Prefix | Mask | Addresses | Usable hosts |
+      |---|---|---|---|
+      | /30 | 255.255.255.252 | 4 | 2 |
+      | /28 | 255.255.255.240 | 16 | 14 |
+      | /24 | 255.255.255.0 | 256 | 254 |
+      | /16 | 255.255.0.0 | 65,536 | 65,534 |
+
+      ## Special ranges
+      | Range | Purpose |
+      |---|---|
+      | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | **Private** (RFC 1918) - not routed on the internet |
+      | `127.0.0.0/8` | loopback (this machine) |
+      | `169.254.0.0/16` | link-local (no DHCP answer) |
+      | `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | documentation examples |
+
+      Private addresses reach the internet through **NAT** on the router. IPv6 uses 128-bit addresses such as `2001:db8::1`.
+    example: |
+      In the network lab your machine is `10.10.0.5/24`. That puts it in network `10.10.0.0`, with broadcast `10.10.0.255`, and it can reach `10.10.0.1`-`10.10.0.254` directly. Anything else goes via the gateway `10.10.0.1`.
+    questions:
+      - id: q1
+        type: short
+        prompt: "How many **usable** host addresses does a /28 subnet provide?"
+        answer: ["14"]
+        hints: ["2^(32-28) addresses in total.", "Subtract network and broadcast."]
+        explanation: "2^4 = 16 addresses, minus network and broadcast = **14** usable hosts."
+      - id: q2
+        type: multi
+        prompt: Which addresses are **private** (RFC 1918)? Select all that apply.
+        options: ["10.20.30.40", "172.20.1.1", "192.168.1.10", "8.8.8.8", "172.32.0.1"]
+        answer: [0, 1, 2]
+        hints: ["172.16.0.0/12 covers 172.16.x.x to 172.31.x.x only."]
+        explanation: "10/8, 172.16/12 (172.16-172.31) and 192.168/16 are private. 8.8.8.8 is public and 172.32.0.1 is just outside the /12."
+      - id: q3
+        type: mcq
+        prompt: A host gets the address 169.254.12.7. What does this usually indicate?
+        options: ["It is a public web server", "It could not obtain an address from DHCP", "It is the loopback interface", "It is a multicast address"]
+        answer: 1
+        hints: ["169.254 is link-local."]
+        explanation: Windows and Linux self-assign a **link-local** 169.254.x.x address when DHCP does not answer.
+      - id: q4
+        type: fill
+        prompt: "The subnet mask for a /24 network is 255.255.255.____"
+        answer: ["0"]
+        hints: ["24 bits of ones = three full octets."]
+        explanation: "/24 = 255.255.255.**0**."
+      - id: q5
+        type: short
+        prompt: "What is the broadcast address of 192.168.10.0/24?"
+        answer: [192.168.10.255]
+        hints: ["Set all host bits to 1."]
+        explanation: "With 8 host bits all set to 1, the broadcast is **192.168.10.255**."
+    related: [osi-tcpip, firewalls-rules]
+    references:
+      - { title: "RFC 1918 - Address Allocation for Private Internets", url: "https://www.rfc-editor.org/rfc/rfc1918" }
+
+  - id: ports-protocols
+    title: Ports and Common Protocols
+    summary: Memorise the ports defenders see every day and learn which protocols are insecure by design.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 50
+    tags: [networking, ports, protocols]
+    prerequisites: [osi-tcpip]
+    objectives:
+      - Explain what a port is and the difference between TCP and UDP
+      - Recall default ports for common services
+      - Identify cleartext protocols and their secure replacements
+    lesson: |
+      ## Ports
+      An IP address identifies a host; a **port** (0-65535) identifies a service on that host. Ports below 1024 are "well-known". A connection is identified by source IP, source port, destination IP, destination port and protocol (the *5-tuple*).
+
+      **TCP** is connection-oriented and reliable (handshake, retransmission, ordering). **UDP** is connectionless and lightweight - used where speed matters or for simple queries (DNS, streaming, VoIP).
+
+      ## Common ports
+      | Port | Protocol | Notes |
+      |---|---|---|
+      | 20/21 | FTP | cleartext credentials |
+      | 22 | SSH | encrypted remote shell, SFTP |
+      | 23 | Telnet | cleartext - replace with SSH |
+      | 25 | SMTP | mail transfer (587 for submission) |
+      | 53 | DNS | UDP and TCP |
+      | 80 | HTTP | cleartext web |
+      | 443 | HTTPS | HTTP over TLS |
+      | 445 | SMB | Windows file sharing - never expose to the internet |
+      | 3389 | RDP | Windows remote desktop - common ransomware entry point |
+      | 3306 / 5432 | MySQL / PostgreSQL | databases should not be internet-facing |
+
+      ## Cleartext vs encrypted
+      Telnet, FTP, HTTP and unencrypted SMTP send credentials readable by anyone on the path. Their replacements: **SSH**, **SFTP/FTPS**, **HTTPS**, **SMTP with STARTTLS**.
+    example: |
+      A port scan of a branch server shows 22, 139, 445. Interpretation: SSH for admin access, and SMB file sharing (139 is the older NetBIOS session service). If 445 were reachable from the internet, that would be a critical finding - worms like WannaCry spread over SMB.
+    questions:
+      - id: q1
+        type: short
+        prompt: "What is the default port for HTTPS?"
+        answer: ["443"]
+        hints: ["HTTP is 80; HTTPS is..."]
+        explanation: HTTPS uses TCP **443** by default.
+      - id: q2
+        type: mcq
+        prompt: Which service uses TCP port 3389?
+        options: [SSH, RDP, SMB, MySQL]
+        answer: 1
+        hints: ["It is the Windows remote desktop protocol."]
+        explanation: "**RDP** (Remote Desktop Protocol) listens on 3389. Internet-exposed RDP is a top ransomware entry point."
+      - id: q3
+        type: multi
+        prompt: Which protocols send credentials in **cleartext** by default? Select all that apply.
+        options: [Telnet, SSH, FTP, HTTPS, HTTP Basic auth over plain HTTP]
+        answer: [0, 2, 4]
+        hints: ["Which ones have no encryption layer?"]
+        explanation: Telnet, FTP and HTTP (including Basic auth, which is only base64) are cleartext. SSH and HTTPS encrypt.
+      - id: q4
+        type: mcq
+        prompt: DNS queries mostly use which transport protocol?
+        options: [TCP only, UDP (with TCP for large responses and zone transfers), ICMP, SCTP]
+        answer: 1
+        hints: ["Small, fast question-answer exchanges."]
+        explanation: DNS normally uses **UDP 53**, falling back to TCP 53 for large answers and zone transfers.
+      - id: q5
+        type: fill
+        prompt: "SMB file sharing listens on TCP port ____"
+        answer: ["445"]
+        hints: ["WannaCry spread over it."]
+        explanation: Modern SMB uses TCP **445**.
+    related: [scanning-enumeration, firewalls-rules]
+    references:
+      - { title: "IANA Service Name and Port Number Registry", url: "https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml" }
+
+  - id: dns-basics
+    title: DNS and Reachability in Practice
+    summary: Inspect your network configuration, resolve names and test which hosts and services are alive in a simulated branch network.
+    difficulty: beginner
+    type: lab
+    minutes: 20
+    xp: 70
+    tags: [networking, dns, troubleshooting]
+    lab: net-lab
+    prerequisites: [ip-addressing]
+    topology:
+      nodes:
+        - { id: you, label: analyst01, kind: host, ip: 10.10.0.5 }
+        - { id: gw, label: gateway, kind: router, ip: 10.10.0.1 }
+        - { id: dns, label: dns01, kind: server, ip: 10.10.0.53 }
+        - { id: web, label: web01, kind: server, ip: 10.10.0.20 }
+        - { id: files, label: files01, kind: server, ip: 10.10.0.30 }
+        - { id: db, label: db01, kind: server, ip: 10.10.0.40 }
+        - { id: printer, label: printer, kind: host, ip: 10.10.0.60 }
+      links: [[you, gw], [gw, dns], [gw, web], [gw, files], [gw, db], [gw, printer]]
+    objectives:
+      - Read interface and route information with ip
+      - Resolve names with nslookup and understand /etc/hosts and resolv.conf
+      - Test reachability with ping and services with nc
+    lesson: |
+      ## Your own configuration
+      - `ip addr` shows interfaces and addresses.
+      - `ip route` shows the routing table; the **default route** is your gateway.
+      - `/etc/resolv.conf` names the DNS server; `/etc/hosts` contains static name mappings that are checked *before* DNS on most systems.
+
+      ## DNS
+      DNS translates names into addresses. Common record types:
+      | Type | Purpose |
+      |---|---|
+      | A / AAAA | name -> IPv4 / IPv6 |
+      | CNAME | alias to another name |
+      | MX | mail servers for a domain |
+      | TXT | free text: SPF, DKIM, verification tokens |
+      | NS | authoritative name servers |
+      | PTR | reverse lookup (IP -> name) |
+
+      `nslookup NAME` asks the configured resolver.
+
+      ## Reachability
+      - `ping HOST` sends ICMP echo requests. No reply does not prove a host is down - firewalls often drop ICMP.
+      - `nc -zv HOST PORT` checks whether a TCP port accepts connections.
+      - `curl http://HOST/` fetches a web page.
+
+      > Everything in this lab is simulated: hosts, latency and responses come from the lab definition, and only the 10.10.0.0/24 network exists.
+    example: |
+      ```
+      student@analyst01:~$ nslookup web01.branch.lab
+      Server:     10.10.0.1
+      Name:   web01.branch.lab
+      Address: 10.10.0.20
+      student@analyst01:~$ nc -zv 10.10.0.20 22
+      Connection to 10.10.0.20 22 port [tcp] succeeded!
+      ```
+    questions:
+      - id: q1
+        type: short
+        prompt: "Run `ip route`. What is the IP address of the default gateway?"
+        answer: [10.10.0.1]
+        verify: ip route
+        hints: ["Look for the line starting with 'default via'."]
+        explanation: "`default via 10.10.0.1` - traffic for other networks goes to the gateway."
+      - id: q2
+        type: command
+        prompt: "Resolve the name `db01.branch.lab` with nslookup."
+        solution: nslookup db01.branch.lab
+        check: { command: "^nslookup\\s+db01\\.branch\\.lab$", output: 10.10.0.40 }
+        hints: ["nslookup NAME"]
+        explanation: "The resolver returns 10.10.0.40 for db01."
+      - id: q3
+        type: short
+        prompt: "One host in the branch network does not answer ping. Which **name** resolves to it? Try pinging the hosts from the diagram."
+        answer: [printer, printer.branch.lab]
+        verify: nslookup printer.branch.lab
+        hints: ["ping -c 1 10.10.0.60", "Which device shows 100% packet loss?"]
+        explanation: "The printer (10.10.0.60) shows 100% packet loss. In real life it could be powered off - or simply blocking ICMP."
+      - id: q4
+        type: command
+        prompt: "Check with netcat whether the **PostgreSQL** port (5432) is open on db01 (10.10.0.40)."
+        solution: nc -zv 10.10.0.40 5432
+        check: { command: "^nc\\s+.*(10\\.10\\.0\\.40|db01)\\S*\\s+5432$", output: succeeded }
+        hints: ["nc -zv HOST PORT"]
+        explanation: "`nc -zv 10.10.0.40 5432` connects successfully - the database is reachable from the analyst subnet, which may be broader access than intended."
+      - id: q5
+        type: mcq
+        prompt: "`/etc/hosts` maps `web01` to 10.10.0.20. If DNS returned a different address for web01, which would most Linux systems use by default?"
+        options: ["The /etc/hosts entry", "The DNS answer", "Neither - it errors", "Whichever is faster"]
+        answer: 0
+        hints: ["The hosts file is consulted first by default (see /etc/nsswitch.conf on a real system)."]
+        explanation: "The hosts file wins by default. Malware sometimes edits it to redirect banking or update domains."
+      - id: q6
+        type: mcq
+        prompt: Which DNS record type lists the mail servers for a domain?
+        options: [A, MX, PTR, CNAME]
+        answer: 1
+        hints: ["Mail eXchanger."]
+        explanation: "**MX** records point to the domain's mail servers."
+    related: [ports-protocols, scanning-enumeration]
+    references:
+      - { title: "Cloudflare - DNS record types", url: "https://www.cloudflare.com/learning/dns/dns-records/" }
+
+  - id: tcp-handshake
+    title: Reading Packets - The TCP Handshake
+    summary: Read a packet capture, identify the three-way handshake and spot a SYN scan.
+    difficulty: intermediate
+    type: investigation
+    minutes: 20
+    xp: 80
+    tags: [networking, packets, tcp]
+    prerequisites: [ports-protocols]
+    artifacts:
+      - name: capture-normal.txt
+        kind: packets
+        content: |
+          No.  Time      Source        Destination   Proto  Info
+          1    0.000000  10.10.0.5     10.10.0.20    TCP    49812 > 443 [SYN] Seq=0
+          2    0.000390  10.10.0.20    10.10.0.5     TCP    443 > 49812 [SYN, ACK] Seq=0 Ack=1
+          3    0.000455  10.10.0.5     10.10.0.20    TCP    49812 > 443 [ACK] Seq=1 Ack=1
+          4    0.001020  10.10.0.5     10.10.0.20    TLS    Client Hello (SNI=intranet.branch.lab)
+          5    0.003100  10.10.0.20    10.10.0.5     TLS    Server Hello, Certificate
+          6    0.210000  10.10.0.5     10.10.0.20    TCP    49812 > 443 [FIN, ACK]
+          7    0.210400  10.10.0.20    10.10.0.5     TCP    443 > 49812 [FIN, ACK]
+          8    0.210460  10.10.0.5     10.10.0.20    TCP    49812 > 443 [ACK]
+      - name: capture-suspicious.txt
+        kind: packets
+        content: |
+          No.  Time      Source        Destination   Proto  Info
+          1    0.000000  10.10.0.99    10.10.0.30    TCP    61001 > 21 [SYN]
+          2    0.000210  10.10.0.30    10.10.0.99    TCP    21 > 61001 [RST, ACK]
+          3    0.000300  10.10.0.99    10.10.0.30    TCP    61001 > 22 [SYN]
+          4    0.000510  10.10.0.30    10.10.0.99    TCP    22 > 61001 [SYN, ACK]
+          5    0.000560  10.10.0.99    10.10.0.30    TCP    61001 > 22 [RST]
+          6    0.000600  10.10.0.99    10.10.0.30    TCP    61001 > 23 [SYN]
+          7    0.000800  10.10.0.30    10.10.0.99    TCP    23 > 61001 [RST, ACK]
+          8    0.000900  10.10.0.99    10.10.0.30    TCP    61001 > 445 [SYN]
+          9    0.001110  10.10.0.30    10.10.0.99    TCP    445 > 61001 [SYN, ACK]
+          10   0.001150  10.10.0.99    10.10.0.30    TCP    61001 > 445 [RST]
+          11   0.001200  10.10.0.99    10.10.0.30    TCP    61001 > 3389 [SYN]
+          12   0.001400  10.10.0.30    10.10.0.99    TCP    3389 > 61001 [RST, ACK]
+    objectives:
+      - Identify SYN, SYN-ACK and ACK in a capture
+      - Distinguish open and closed ports from the server's reply
+      - Recognise the pattern of a SYN (half-open) scan
+    lesson: |
+      ## The three-way handshake
+      Before TCP carries data, client and server agree on starting sequence numbers:
+      1. Client -> server: **SYN** ("I want to talk, my sequence starts at X")
+      2. Server -> client: **SYN, ACK** ("OK, mine starts at Y, I got your X")
+      3. Client -> server: **ACK** ("got your Y")
+
+      Connections close with **FIN** (graceful) or **RST** (abort).
+
+      ## What scanners exploit
+      How a server answers a SYN reveals the port state:
+      | Reply | Meaning |
+      |---|---|
+      | SYN, ACK | port **open** (a service is listening) |
+      | RST, ACK | port **closed** |
+      | nothing | **filtered** (a firewall dropped it) |
+
+      A **SYN scan** (nmap `-sS`, "half-open") sends SYN, reads the reply and then sends **RST** instead of completing the handshake. Signs in a capture: one source hitting many destination ports in milliseconds, with the client sending RST right after SYN-ACK.
+
+      Open the **Evidence** tab to read two captures (text exports in the style of Wireshark's packet list).
+    example: |
+      In `capture-normal.txt`, frames 1-3 form a complete handshake to port 443, followed by TLS and a graceful FIN exchange - a normal HTTPS visit.
+    questions:
+      - id: q1
+        type: order
+        prompt: "Put the TCP three-way handshake in order:"
+        items: ["Client sends SYN", "Server replies SYN, ACK", "Client sends ACK"]
+        hints: ["Synchronise, then acknowledge."]
+        explanation: SYN -> SYN/ACK -> ACK.
+      - id: q2
+        type: file
+        prompt: "In `capture-normal.txt`, which hostname did the client request in its TLS Client Hello (SNI)?"
+        answer: [intranet.branch.lab]
+        hints: ["Look at frame 4."]
+        explanation: "SNI = **intranet.branch.lab**. SNI is visible in cleartext in most TLS handshakes, which is why it is useful for network monitoring."
+      - id: q3
+        type: log
+        prompt: "In `capture-suspicious.txt`, which source IP is scanning?"
+        answer: [10.10.0.99]
+        hints: ["Who sends SYNs to many different ports?"]
+        explanation: "**10.10.0.99** probes ports 21, 22, 23, 445 and 3389 within about a millisecond."
+      - id: q4
+        type: multi
+        prompt: "According to `capture-suspicious.txt`, which ports are **open** on 10.10.0.30? Select all that apply."
+        options: ["21", "22", "23", "445", "3389"]
+        answer: [1, 3]
+        hints: ["Open ports answer with SYN, ACK."]
+        explanation: "Ports 22 and 445 answered SYN, ACK (open); 21, 23 and 3389 answered RST (closed)."
+      - id: q5
+        type: mcq
+        prompt: "Why does the scanner send RST after receiving SYN, ACK (frames 5 and 10)?"
+        options: ["The server rejected it", "It is a half-open SYN scan that never completes the handshake", "The network dropped the ACK", "RST means the port is filtered"]
+        answer: 1
+        hints: ["Scanners only need to know whether the port is open."]
+        explanation: A SYN (half-open) scan tears the connection down immediately, which is fast and avoids full application logging on some services.
+    related: [scanning-enumeration, ids-ips]
+    references:
+      - { title: "Nmap - TCP SYN scan", url: "https://nmap.org/book/synscan.html" }

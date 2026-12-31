@@ -1,0 +1,53 @@
+id: net-lab
+title: Branch Office Network
+description: A small simulated branch network with a gateway, DNS, a web server, a file server, a database and one host that is offline.
+hostname: analyst01
+user: student
+home: /home/student
+motd: "Network lab: the 10.10.0.0/24 subnet is simulated. Try ip addr, ping, nslookup, nc -zv and curl."
+files:
+  /home/student/scope.txt: |
+    Authorized scope for this lab:
+      10.10.0.0/24 (branch office)
+    Out of scope: everything else.
+  /etc/hosts: |
+    127.0.0.1   localhost
+    10.10.0.20  web01 web01.branch.lab
+    10.10.0.30  files01
+  /etc/resolv.conf: |
+    nameserver 10.10.0.53
+    search branch.lab
+network:
+  interfaces:
+    - { name: eth0, ip: 10.10.0.5/24, mac: "02:42:0a:0a:00:05" }
+  gateway: 10.10.0.1
+  dns:
+    web01.branch.lab: 10.10.0.20
+    intranet.branch.lab: 10.10.0.20
+    files01.branch.lab: 10.10.0.30
+    db01.branch.lab: 10.10.0.40
+    printer.branch.lab: 10.10.0.60
+    mail.branch.lab: 10.10.0.25
+  listening:
+    - { proto: tcp, port: 22, process: sshd }
+  hosts:
+    10.10.0.1: { name: gateway, alive: true, latencyMs: 0.5, ports: [53, 443] }
+    10.10.0.53: { name: dns01, alive: true, latencyMs: 0.8, ports: [53] }
+    10.10.0.20:
+      name: web01
+      alive: true
+      latencyMs: 1.2
+      ports: [22, 80, 443]
+      http:
+        /:
+          status: 200
+          headers: { Content-Type: text/html, Server-Banner: "Apache/2.4.29 (Ubuntu)" }
+          body: "<html><title>Branch Intranet</title><h1>Welcome to the branch intranet</h1></html>"
+        /status:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"service":"intranet","version":"1.8.2","healthy":true}'
+    10.10.0.30: { name: files01, alive: true, latencyMs: 1.9, ports: [22, 139, 445] }
+    10.10.0.40: { name: db01, alive: true, latencyMs: 2.4, ports: [5432] }
+    10.10.0.25: { name: mail, alive: true, latencyMs: 1.1, ports: [25, 587, 993] }
+    10.10.0.60: { name: printer, alive: false }

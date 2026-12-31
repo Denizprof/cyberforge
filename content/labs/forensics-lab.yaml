@@ -1,0 +1,52 @@
+id: forensics-lab
+title: Evidence Workstation
+description: A forensic analysis workstation with a copied evidence folder from a suspected insider-data-theft case.
+hostname: dfir01
+user: examiner
+home: /home/examiner
+motd: "Forensics lab: evidence is in ~/case-0423. Never modify originals - work on copies."
+files:
+  /home/examiner/case-0423/README.txt: |
+    Case 0423 - suspected data exfiltration by a departing employee (j.doe).
+    Items were copied from the laptop image. Original image hash is in hashes.txt.
+  /home/examiner/case-0423/hashes.txt: |
+    laptop.img  sha256  9c1185a5c5e9fc54612808977ee8f548b2258d31b0f4b6d5b1b0b0a7d4e1f3a2
+    q3-roadmap.pdf  recorded-md5  036547605f6e3e027ec36fb6478c4948
+  /home/examiner/case-0423/q3-roadmap.pdf:
+    content: "%PDF-1.7 (truncated lab copy) Q3 product roadmap - CONFIDENTIAL"
+    meta:
+      filetype: "PDF document, version 1.7"
+      Author: "Priya Shah"
+      Creator: "Writer 7.5"
+      Create Date: "2026:02:02 10:14:22"
+      Modify Date: "2026:03:10 23:41:09"
+      Last Modified By: "j.doe"
+  /home/examiner/case-0423/holiday.jpg:
+    content: "JFIF (lab stand-in image data) PK hidden.zip"
+    meta:
+      filetype: "JPEG image data, JFIF standard 1.01"
+      Camera Model Name: "Pixel 8"
+      GPS Position: "52 deg 22' 12.00\" N, 4 deg 53' 42.00\" E"
+      Date/Time Original: "2026:03:09 16:02:51"
+      Comment: "trailer contains PK header - check for appended archive"
+  /home/examiner/case-0423/invoice.docx.exe:
+    content: "MZ (lab stand-in for a Windows executable) This program cannot be run in DOS mode."
+    meta:
+      filetype: "PE32 executable (GUI) Intel 80386, for MS Windows"
+  /home/examiner/case-0423/notes.txt: "upload done. dXNlIGRyb3Bib3guZXhhbXBsZSBhY2NvdW50IGpkb2UtcGVyc29uYWw=\n"
+  /home/examiner/case-0423/browser-history.csv: |
+    timestamp,url,title
+    2026-03-10 22:58:12,https://mail.corp.example/inbox,Inbox
+    2026-03-10 23:12:40,https://drive.corp.example/roadmaps,Roadmaps
+    2026-03-10 23:41:09,https://drive.corp.example/roadmaps/q3-roadmap.pdf,q3-roadmap.pdf
+    2026-03-10 23:44:57,https://dropbox.example/upload,Upload - Dropbox
+    2026-03-10 23:46:03,https://dropbox.example/home,Home - Dropbox
+    2026-03-11 00:02:19,https://jobs.example/offer/2231,Offer letter
+  /home/examiner/case-0423/usb-events.log: |
+    2026-03-10 23:38:02 USB connect vendor=0781 product=5583 serial=4C530001120613116123 label=SANDISK
+    2026-03-10 23:43:10 FILE copy q3-roadmap.pdf -> E:\
+    2026-03-10 23:43:55 USB disconnect serial=4C530001120613116123
+  /home/examiner/case-0423/.Trash/wipe-plan.txt: |
+    1. copy roadmap to usb
+    2. upload a second copy
+    3. clear browser history (forgot this?)

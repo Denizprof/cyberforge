@@ -1,0 +1,142 @@
+id: ctf-lab
+title: CTF Box
+description: A capture-the-flag practice box with challenge files and a deliberately vulnerable mock web service at ctf.lab. All targets are local and authorized.
+hostname: ctfbox
+user: ctf
+groups: [auditors]
+home: /home/ctf
+motd: "CTF box: challenge files are in ~/challenges. The web target is http://ctf.lab. Flags look like CF{...}."
+dirs:
+  - { path: /root, mode: "700", owner: root }
+  - { path: /opt/vault, mode: "755", owner: root }
+files:
+  /home/ctf/challenges/README.txt: |
+    Each challenge says which file or URL to start from. Flags look like CF{...}.
+  /home/ctf/challenges/01-encoded.txt: |
+    Q0Z7YmFzZTY0X2lzX25vdF9lbmNyeXB0aW9ufQ==
+  /home/ctf/challenges/02-rot.txt: |
+    PS{pnrfne_fnynq_fuvsg}
+  /home/ctf/challenges/03-layers.txt: |
+    UTBaN2JHRjVaWEp6WDI5bVgyVnVZMjlrYVc1bmZRPT0=
+  /home/ctf/challenges/maze/a/b/c/.flag: |
+    CF{dot_files_hide_in_plain_sight}
+  /home/ctf/challenges/maze/a/b/decoy.txt: "Not here. Hidden things start with a dot.\n"
+  /home/ctf/challenges/maze/x/y/decoy.txt: "Still not here.\n"
+  /opt/vault/flag.txt:
+    content: "CF{groups_grant_access}\n"
+    mode: "640"
+    owner: auditors
+  /opt/vault/admin-flag.txt:
+    content: "nice try, this one is root only\n"
+    mode: "600"
+    owner: root
+  /home/ctf/challenges/sunset.jpg:
+    content: "JFIF (lab image stand-in)"
+    meta:
+      filetype: "JPEG image data, JFIF standard 1.01"
+      Camera Model Name: "Forge Cam 3"
+      Artist: "unknown"
+      User Comment: "CF{exif_tells_tales}"
+  /home/ctf/challenges/firmware.bin:
+    content: "\u0001\u0002\u0003BOOT\u0000\u0007\u0000hw-rev-7\u0000\u0013\u0011CF{strings_finds_needles}\u0000\u0004\u0002\u0000kernel-5.4\u0000\u0000"
+    meta: { filetype: "data" }
+  /home/ctf/challenges/wordlist.txt: |
+    dragon
+    sunshine
+    letmein
+    monkey
+    password1
+    qwerty
+    trustno1
+    shadow
+    football
+    iloveyou
+  /home/ctf/challenges/hash.txt: |
+    Leaked MD5 (unsalted): 5fcfd41e547a12215b173ff47fdd3739
+    The flag is CF{<the password>}.
+  /home/ctf/challenges/capture.txt: |
+    No.  Time      Source        Destination   Proto  Info
+    1    0.000000  10.30.0.12    10.30.0.80    TCP    51514 > 80 [SYN]
+    2    0.000410  10.30.0.80    10.30.0.12    TCP    80 > 51514 [SYN, ACK]
+    3    0.000502  10.30.0.12    10.30.0.80    TCP    51514 > 80 [ACK]
+    4    0.001120  10.30.0.12    10.30.0.80    HTTP   GET /private/report HTTP/1.1
+         Host: ctf.lab
+         Authorization: Basic Y3RmdXNlcjpDRntwbGFpbnRleHRfcHJvdG9jb2xzX2xlYWt9
+         User-Agent: curl/8.4
+    5    0.003310  10.30.0.80    10.30.0.12    HTTP   HTTP/1.1 200 OK (text/plain)
+    6    0.004000  10.30.0.12    10.30.0.80    TCP    51514 > 80 [FIN, ACK]
+  /home/ctf/challenges/access.log: |
+    10.30.0.12 - - [14/Mar/2026:10:00:01 +0000] "GET / HTTP/1.1" 200 812
+    198.51.100.77 - - [14/Mar/2026:10:00:02 +0000] "POST /login HTTP/1.1" 401 33
+    198.51.100.77 - - [14/Mar/2026:10:00:03 +0000] "POST /login HTTP/1.1" 401 33
+    10.30.0.15 - - [14/Mar/2026:10:00:04 +0000] "POST /login HTTP/1.1" 401 33
+    198.51.100.77 - - [14/Mar/2026:10:00:05 +0000] "POST /login HTTP/1.1" 401 33
+    198.51.100.77 - - [14/Mar/2026:10:00:06 +0000] "POST /login HTTP/1.1" 401 33
+    10.30.0.15 - - [14/Mar/2026:10:00:07 +0000] "POST /login HTTP/1.1" 200 120
+    192.0.2.200 - - [14/Mar/2026:10:00:08 +0000] "POST /login HTTP/1.1" 401 33
+    198.51.100.77 - - [14/Mar/2026:10:00:09 +0000] "POST /login HTTP/1.1" 401 33
+    192.0.2.200 - - [14/Mar/2026:10:00:10 +0000] "POST /login HTTP/1.1" 401 33
+    198.51.100.77 - - [14/Mar/2026:10:00:11 +0000] "POST /login HTTP/1.1" 200 120
+    198.51.100.77 - - [14/Mar/2026:10:00:12 +0000] "GET /admin HTTP/1.1" 200 4410
+  /home/ctf/challenges/04-reversed.txt: "}elbadaer_llits_si_sdrawkcab{FC\n"
+  /home/ctf/challenges/downloads/build-a.txt: "release notes v1\n"
+  /home/ctf/challenges/downloads/build-b.txt: "release notes v1 (patched)\n"
+  /home/ctf/challenges/downloads/build-c.txt: "release notes v1 \n"
+  /home/ctf/challenges/downloads/PUBLISHED_SHA256.txt: |
+    a381dba3ae230cf8f56e1f099edf8f82d7daf8ddf767f45ef685adc70a48330f  release-notes.txt
+    The flag is CF{<letter of the genuine build>_verified}, e.g. CF{x_verified}
+  /srv/drop/report.txt: "quarterly numbers\n"
+  /srv/drop/.cache/sys.dat:
+    content: "CF{find_by_owner}\n"
+    owner: ghost
+  /srv/drop/notes.txt: "nothing to see\n"
+network:
+  interfaces:
+    - { name: eth0, ip: 10.30.0.12/24 }
+  gateway: 10.30.0.1
+  dns:
+    ctf.lab: 10.30.0.80
+  hosts:
+    10.30.0.80:
+      name: ctf-web
+      alive: true
+      ports: [80]
+      http:
+        /:
+          status: 200
+          headers: { Content-Type: text/html, X-Flag: "CF{headers_hold_secrets}" }
+          body: "<h1>CTF web target</h1><p>Look closer than the page body.</p>"
+        /robots.txt:
+          status: 200
+          headers: { Content-Type: text/plain }
+          body: "User-agent: *\nDisallow: /s3cr3t-panel/\n"
+        /s3cr3t-panel/:
+          status: 200
+          headers: { Content-Type: text/html }
+          body: "<h1>Hidden panel</h1><p>CF{robots_are_not_access_control}</p>"
+        /api/profile:
+          status: 200
+          headers: { Content-Type: application/json }
+          body: '{"user":"ctf","role":"user","hint":"the server decides what you are allowed to see based on a parameter you control"}'
+          variants:
+            GET ?role=admin:
+              status: 200
+              headers: { Content-Type: application/json }
+              body: '{"user":"ctf","role":"admin","flag":"CF{never_trust_client_roles}"}'
+        /login:
+          status: 200
+          headers: { Content-Type: text/html }
+          body: "<form method=POST><input name=user><input name=pass></form>"
+          variants:
+            "POST user=admin'--*":
+              status: 200
+              headers: { Content-Type: text/plain }
+              body: "Welcome admin. Query was: SELECT * FROM users WHERE user='admin'--' AND pass='...'\nCF{concatenation_kills}\n"
+            "POST user=admin' OR '1'='1*":
+              status: 200
+              headers: { Content-Type: text/plain }
+              body: "Welcome admin. CF{concatenation_kills}\n"
+            POST:
+              status: 401
+              headers: { Content-Type: text/plain }
+              body: "Login failed. Query was: SELECT * FROM users WHERE user='<user>' AND pass='<pass>'\n"

@@ -1,0 +1,355 @@
+id: blue-team
+title: Defensive Security and Blue Team Operations
+order: 13
+level: intermediate
+category: Blue Team
+summary: The everyday work of defenders - hardening, vulnerability and patch management, endpoint protection, backups and phishing analysis.
+objectives:
+  - Apply secure configuration baselines
+  - Run a risk-based patch program
+  - Explain EDR capabilities
+  - Design backups that survive ransomware
+  - Analyse a suspicious email
+quests:
+  - id: hardening-baselines
+    title: System Hardening and Baselines
+    summary: Reduce attack surface with secure configuration baselines such as CIS Benchmarks.
+    difficulty: beginner
+    type: lesson
+    minutes: 15
+    xp: 60
+    tags: [blue-team, hardening]
+    prerequisites: [security-controls]
+    objectives:
+      - Define attack surface reduction
+      - List common hardening steps
+      - Explain configuration drift
+    lesson: |
+      ## Hardening
+      Reduce what can be attacked:
+      - Remove unused software, services and accounts.
+      - Change default credentials; disable guest access.
+      - Patch the OS and applications.
+      - Enforce least privilege; remove local admin rights.
+      - Enable host firewall, logging and disk encryption.
+      - Disable legacy protocols (SMBv1, TLS 1.0, NTLMv1, Telnet).
+
+      ## Baselines
+      **CIS Benchmarks** and **DISA STIGs** provide tested settings per OS and product. Organisations adopt a baseline, deploy it with configuration management (Group Policy, Intune, Ansible), and scan for **drift** - settings changed later.
+    example: |
+      A new Linux web server image disables password SSH logins, removes compilers, enables automatic security updates, configures auditd and forwards logs. Every server is built from that image, and a weekly scan flags drift.
+    questions:
+      - id: q1
+        type: multi
+        prompt: Which are hardening steps? Select all that apply.
+        options: ["Disable unused services", "Change default passwords", "Enable SMBv1 for compatibility", "Remove local admin rights"]
+        answer: [0, 1, 3]
+        hints: ["SMBv1 is legacy."]
+        explanation: SMBv1 should be disabled.
+      - id: q2
+        type: fill
+        prompt: "Widely used consensus hardening guides from the Center for Internet Security are called CIS ____"
+        answer: [Benchmarks, benchmark]
+        hints: ["Measure against them."]
+        explanation: CIS Benchmarks.
+      - id: q3
+        type: fill
+        prompt: "Settings slowly changing away from the baseline is called configuration ____"
+        answer: [drift]
+        hints: ["Like a boat."]
+        explanation: Configuration drift.
+      - id: q4
+        type: truefalse
+        prompt: Every additional running service increases attack surface.
+        answer: true
+        hints: ["More code reachable."]
+        explanation: True.
+      - id: q5
+        type: mcq
+        prompt: Which SSH setting is a common hardening step?
+        options: ["PermitRootLogin yes", "PasswordAuthentication no (keys only)", "Port 23", "Disable logging"]
+        answer: 1
+        hints: ["Keys over passwords."]
+        explanation: Key-only auth removes password guessing.
+    related: [linux-permissions, vuln-patch-management]
+    references:
+      - { title: "CIS Benchmarks", url: "https://www.cisecurity.org/cis-benchmarks" }
+
+  - id: vuln-patch-management
+    title: Vulnerability and Patch Management
+    summary: Prioritise thousands of findings using severity, exploitation and exposure.
+    difficulty: intermediate
+    type: lesson
+    minutes: 15
+    xp: 70
+    tags: [blue-team, vulnerability-management]
+    prerequisites: [hardening-baselines]
+    objectives:
+      - Describe the vulnerability management cycle
+      - Use CVSS, KEV and EPSS to prioritise
+    lesson: |
+      ## The cycle
+      Asset inventory -> scan -> prioritise -> remediate (patch, configure, mitigate) -> verify -> report. You cannot protect what you do not know you have.
+
+      ## Prioritisation
+      - **CVSS** - severity 0.0-10.0 (Critical 9.0+).
+      - **CISA KEV** - catalogue of vulnerabilities known to be exploited in the wild: fix these first.
+      - **EPSS** - probability of exploitation in the next 30 days.
+      - **Exposure and asset value** - internet-facing and critical systems first.
+
+      ## SLAs
+      Typical: KEV/internet-facing critical within days, high within 30 days, medium within 90. Exceptions need compensating controls and an owner.
+    example: |
+      Two findings: CVSS 9.8 in an internal lab app with no known exploits, and CVSS 7.5 in the VPN gateway listed in KEV. Patch the VPN first - it is exposed and actively exploited.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which list tells you a vulnerability is actively exploited?
+        options: [CVSS, CISA KEV, CWE, CPE]
+        answer: 1
+        hints: ["Known Exploited Vulnerabilities."]
+        explanation: CISA KEV.
+      - id: q2
+        type: mcq
+        prompt: What is the first step in vulnerability management?
+        options: [Patching, Asset inventory, Reporting, Penetration testing]
+        answer: 1
+        hints: ["Know what you have."]
+        explanation: Asset inventory.
+      - id: q3
+        type: fill
+        prompt: "EPSS estimates the ____ of exploitation"
+        answer: [probability, likelihood]
+        hints: ["P in EPSS."]
+        explanation: Probability.
+      - id: q4
+        type: truefalse
+        prompt: CVSS score alone is enough to prioritise patching.
+        answer: false
+        hints: ["Context matters."]
+        explanation: False.
+      - id: q5
+        type: short
+        prompt: "What is the minimum CVSS v3 score rated Critical?"
+        answer: ["9.0", "9"]
+        hints: ["9.0-10.0"]
+        explanation: 9.0.
+    related: [vuln-assessment-cvss]
+    references:
+      - { title: "CISA KEV Catalog", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" }
+
+  - id: edr-av
+    title: Antivirus and EDR
+    summary: What endpoint protection does, from signatures to behaviour and response.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [blue-team, edr, endpoint]
+    prerequisites: [hardening-baselines]
+    objectives:
+      - Compare signature, heuristic and behavioural detection
+      - List EDR response capabilities
+    lesson: |
+      ## Detection approaches
+      - **Signatures** - match known file hashes and byte patterns. Fast, low false positives, blind to new variants.
+      - **Heuristics / ML** - score files by features.
+      - **Behavioural** - watch actions: Office spawning PowerShell, LSASS access, mass file encryption.
+
+      ## EDR
+      Endpoint Detection and Response adds continuous telemetry (processes, network, registry, files), a central console for hunting, and **response**: isolate host from network, kill process, quarantine file, collect evidence. XDR extends correlation to email, identity and cloud.
+
+      ## Limits
+      Attackers try to disable or blind agents (tamper protection matters), and EDR needs people to act on alerts.
+    example: |
+      EDR sees `winword.exe -> powershell.exe -enc ...` and kills the process, isolates the laptop and raises a high-severity alert with the full process tree.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: Which approach best catches brand-new malware?
+        options: [Hash signatures, Behavioural detection, File names, Port blocking]
+        answer: 1
+        hints: ["New hash, same actions."]
+        explanation: Behavioural detection.
+      - id: q2
+        type: multi
+        prompt: Which are EDR response actions? Select all that apply.
+        options: ["Network-isolate a host", "Kill a process", "Quarantine a file", "Rewrite the attacker's code"]
+        answer: [0, 1, 2]
+        hints: ["Realistic actions."]
+        explanation: Isolation, kill, quarantine.
+      - id: q3
+        type: fill
+        prompt: "Protection preventing malware from disabling the agent is called ____ protection"
+        answer: [tamper]
+        hints: ["Tamper-..."]
+        explanation: Tamper protection.
+      - id: q4
+        type: truefalse
+        prompt: EDR removes the need for human analysts.
+        answer: false
+        hints: ["Alerts need triage."]
+        explanation: False.
+      - id: q5
+        type: fill
+        prompt: "EDR stands for Endpoint Detection and ____"
+        answer: [Response]
+        hints: ["The R in EDR."]
+        explanation: Response.
+    related: [windows-powershell-basics, alert-triage]
+    references:
+      - { title: "MITRE Engenuity ATT&CK Evaluations", url: "https://attackevals.mitre-engenuity.org/" }
+
+  - id: backup-recovery
+    title: Backups that Survive Ransomware
+    summary: Design and test backups using 3-2-1, immutability and recovery objectives.
+    difficulty: intermediate
+    type: lesson
+    minutes: 12
+    xp: 60
+    tags: [blue-team, backup, availability]
+    prerequisites: [cia-triad]
+    objectives:
+      - Apply the 3-2-1(-1-0) rule
+      - Define RPO and RTO
+      - Explain why backups must be isolated and tested
+    lesson: |
+      ## 3-2-1-1-0
+      - **3** copies of data
+      - on **2** different media
+      - **1** off-site
+      - **1** offline or immutable (cannot be changed or deleted, even by admins, for a retention period)
+      - **0** errors after restore testing
+
+      ## Objectives
+      - **RPO** (recovery point objective) - how much data loss is acceptable (time since last backup).
+      - **RTO** (recovery time objective) - how long until service is restored.
+
+      ## Ransomware lessons
+      Attackers hunt for backup servers and delete them before encrypting. Separate backup credentials, MFA on backup consoles, immutable storage and regular restore drills are essential.
+    example: |
+      Nightly backups give an RPO of 24 hours. If the business can only lose 1 hour of orders, it needs hourly snapshots or replication for the order database.
+    questions:
+      - id: q1
+        type: mcq
+        prompt: In 3-2-1, the "1" stands for...
+        options: ["One admin", "One copy off-site", "One day retention", "One encryption key"]
+        answer: 1
+        hints: ["Location."]
+        explanation: One off-site copy.
+      - id: q2
+        type: fill
+        prompt: "The maximum acceptable data loss measured in time is the recovery ____ objective"
+        answer: [point]
+        hints: ["RPO"]
+        explanation: Recovery point objective.
+      - id: q3
+        type: fill
+        prompt: "The maximum acceptable downtime is the recovery ____ objective"
+        answer: [time]
+        hints: ["RTO"]
+        explanation: Recovery time objective.
+      - id: q4
+        type: truefalse
+        prompt: A backup that has never been test-restored should be considered reliable.
+        answer: false
+        hints: ["The 0 in 3-2-1-1-0."]
+        explanation: False.
+      - id: q5
+        type: mcq
+        prompt: Why use immutable backups?
+        options: ["Faster restore", "Attackers with admin rights cannot delete or encrypt them", "Cheaper storage", "Compression"]
+        answer: 1
+        hints: ["Cannot be changed."]
+        explanation: They resist deletion by compromised admin accounts.
+    related: [ransomware-scenario]
+    references:
+      - { title: "CISA - #StopRansomware Guide", url: "https://www.cisa.gov/stopransomware/ransomware-guide" }
+
+  - id: phishing-analysis
+    title: Analysing a Phishing Email
+    summary: Read email headers and content to decide whether a message is phishing.
+    difficulty: intermediate
+    type: investigation
+    minutes: 20
+    xp: 100
+    tags: [blue-team, phishing, email]
+    prerequisites: [ports-protocols]
+    artifacts:
+      - name: message.eml
+        kind: text
+        content: |
+          Return-Path: <billing@paypa1-support.example>
+          Received: from mail.paypa1-support.example (198.51.100.88) by mx.corp.example
+          Authentication-Results: mx.corp.example; spf=fail smtp.mailfrom=paypa1-support.example; dkim=none; dmarc=fail header.from=paypal.example
+          From: "PayPal Billing" <service@paypal.example>
+          Reply-To: verify@paypa1-support.example
+          To: m.khan@corp.example
+          Subject: URGENT: Your account will be suspended in 24 hours
+          Date: Sat, 14 Mar 2026 05:12:00 +0000
+
+          Dear customer,
+          We detected unusual activity. Verify your account within 24 hours or it will be closed:
+          https://paypal.example.account-verify.example/login
+          PayPal Security Team
+    objectives:
+      - Interpret SPF, DKIM and DMARC results
+      - Spot lookalike domains and deceptive links
+      - Recommend response actions
+    lesson: |
+      ## Header checks
+      - **From** (display) vs **Return-Path** / envelope sender vs **Reply-To** - mismatches are suspicious.
+      - **SPF** - is the sending IP authorised for the envelope domain?
+      - **DKIM** - is there a valid cryptographic signature from the domain?
+      - **DMARC** - does the visible From domain align with SPF/DKIM, and what policy applies?
+      - **Received** lines show the path; the lowest is closest to the origin.
+
+      ## Content red flags
+      Urgency, threats, generic greetings, credential requests, and links whose real domain differs from the claimed brand. Read domains right-to-left: in `paypal.example.account-verify.example` the registered domain is **account-verify.example**.
+
+      ## Response
+      Do not click. Report, quarantine similar messages, block sender domain and URL, check who clicked, reset credentials for anyone who entered them.
+    example: |
+      A lookalike domain swaps "l" for "1" (paypa1). Combined with SPF fail and DMARC fail, this message should be quarantined.
+    questions:
+      - id: q1
+        type: file
+        prompt: "What is the DMARC result?"
+        answer: [fail]
+        hints: ["Authentication-Results."]
+        explanation: dmarc=fail.
+      - id: q2
+        type: file
+        prompt: "Which lookalike domain appears in Return-Path?"
+        answer: [paypa1-support.example]
+        hints: ["Note the digit 1."]
+        explanation: paypa1-support.example.
+      - id: q3
+        type: short
+        prompt: "What is the registered domain the link actually points to?"
+        answer: [account-verify.example]
+        hints: ["Read right to left."]
+        explanation: account-verify.example - the paypal prefix is just a subdomain.
+      - id: q4
+        type: multi
+        prompt: Which elements are phishing indicators? Select all that apply.
+        options: ["Urgent 24-hour deadline", "Reply-To differs from From", "SPF fail", "Email sent on a Saturday"]
+        answer: [0, 1, 2]
+        hints: ["Weekend mail is common."]
+        explanation: Urgency, mismatched Reply-To and SPF failure.
+      - id: q5
+        type: short
+        prompt: "What IP sent the message?"
+        answer: [198.51.100.88]
+        hints: ["Received line."]
+        explanation: 198.51.100.88.
+      - id: q6
+        type: mcq
+        prompt: A user entered their password on the page. What is the most urgent action?
+        options: ["Delete the email", "Reset the password and revoke sessions, check MFA", "Reboot the laptop", "Nothing"]
+        answer: 1
+        hints: ["Credentials are compromised."]
+        explanation: Reset credentials and revoke sessions immediately.
+    related: [ti-investigation, passwords-mfa]
+    references:
+      - { title: "CISA - Phishing guidance", url: "https://www.cisa.gov/resources-tools/resources/phishing-guidance-stopping-attack-cycle-phase-one" }
