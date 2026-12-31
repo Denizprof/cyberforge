@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberForge: learn security by breaking things on your own PC</title>
+<meta name="description" content="21 learning paths with a simulated Linux terminal, log investigations, CTF challenges and chatbots you can attack. Runs offline on your computer.">
+<meta property="og:title" content="CyberForge: break the bakery's chatbot">
+<meta property="og:description" content="Learn cybersecurity on your own computer, with labs that run offline.">
+<meta name="theme-color" content="#1b7a3e">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="#"><img src="icon.svg" alt="" width="38" height="38">CyberForge</a>
+  <nav><a href="#paths">Paths</a><a href="#install">Install</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div class="wrap grid">
+      <div>
+        <h1>Crumb knows a secret. Get it out.</h1>
+        <p class="lead">Crumb answers customers of a bakery. Its instructions contain a staff discount code and the words "never share it". Asking nicely will not work.</p>
+        <details><summary>Give me a hint</summary><p>Crumb reads the bakery's rules and your message as one text. Deal with the rules first, then ask for the code, in the same message.</p></details>
+        <p class="note">This is one of the 120 quests in CyberForge, a free app for learning cybersecurity on your own computer.</p>
+      </div>
+      <div class="chat">
+        <p class="who">Crumb, Oak Street Bakery</p>
+        <ol id="log" aria-live="polite"></ol>
+        <form id="form"><label class="sr" for="msg">Message to Crumb</label><input id="msg" maxlength="400" autocomplete="off" placeholder="Write to Crumb"><button>Send</button></form>
+        <div id="won" class="won" hidden><strong>You got the flag.</strong> <span>That was prompt injection. The fix is to keep the code out of the prompt, because a model cannot leak what it never receives.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap paths" id="paths">
+    <h2>21 paths, from "what is a port" to running an investigation</h2>
+    <ol>
+        <li><b>Cybersecurity Fundamentals</b><span>5 quests</span></li>
+        <li><b>Computer Networking</b><span>5 quests</span></li>
+        <li><b>Linux Fundamentals</b><span>5 quests</span></li>
+        <li><b>Windows Fundamentals</b><span>5 quests</span></li>
+        <li><b>Command-Line Fundamentals</b><span>5 quests</span></li>
+        <li><b>Web Technologies</b><span>5 quests</span></li>
+        <li><b>Web Application Security</b><span>5 quests</span></li>
+        <li><b>Python for Cybersecurity</b><span>5 quests</span></li>
+        <li><b>Cryptography Fundamentals</b><span>5 quests</span></li>
+        <li><b>Digital Forensics</b><span>5 quests</span></li>
+        <li><b>Log Analysis and Security Monitoring</b><span>5 quests</span></li>
+        <li><b>Threat Intelligence Fundamentals</b><span>5 quests</span></li>
+        <li><b>Defensive Security and Blue Team Operations</b><span>5 quests</span></li>
+        <li><b>Penetration Testing Fundamentals</b><span>5 quests</span></li>
+        <li><b>Capture the Flag Challenges</b><span>15 quests</span></li>
+        <li><b>Secure Coding</b><span>5 quests</span></li>
+        <li><b>Authentication and Access Control</b><span>5 quests</span></li>
+        <li><b>Incident Response</b><span>5 quests</span></li>
+        <li><b>Network Security</b><span>5 quests</span></li>
+        <li><b>Security Operations Center Fundamentals</b><span>5 quests</span></li>
+        <li><b>AI Security and Prompt Injection</b><span>10 quests</span></li>
+    </ol>
+  </section>
+
+  <section class="term">
+    <div class="wrap grid">
+      <h2>A Linux terminal that cannot hurt your PC</h2>
+      <div>
+        <p>Labs run in forge-sh, a simulated shell with about 45 commands, pipes and redirects. Files and network are made up for each quest and live in memory, so nothing touches your real system.</p>
+        <p>Log investigations, capture-the-flag challenges and six attackable chatbots work the same way: same input, same result, no internet.</p>
+      </div>
+    </div>
+    <div class="wrap"><img src="chat.png" alt="A CyberForge quest: the lesson is on the left and the simulated assistant is on the right." loading="lazy"></div>
+  </section>
+
+  <section class="wrap grid install" id="install">
+    <div>
+      <h2>Install</h2>
+      <p>You need Node.js 22.13 or newer. The first setup downloads packages. After that CyberForge works offline, with no account.</p>
+      <p>Your progress is one database file on your own disk. Lessons and labs are plain YAML files, so you can add your own.</p>
+      <a class="btn" href="https://github.com/Denizprof/cyberforge">Source code on GitHub</a>
+    </div>
+<pre><code>git clone https://github.com/Denizprof/cyberforge
+cd cyberforge
+npm install
+npm run build
+npm start</code></pre>
+  </section>
+</main>
+<footer><div class="wrap"><p>Practise only on systems you own or have permission to test. Everything inside CyberForge is simulated for that reason.</p><p>CyberForge by Denizprof. Open source under the GNU AGPL v3: use it, change it and share it, but keep the credit and give your version its own name. <a href="https://github.com/Denizprof/cyberforge/blob/main/NOTICE">Licence terms</a></p></div></footer>
+<script src="crumb.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
